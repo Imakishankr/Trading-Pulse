@@ -1,0 +1,7 @@
+{
+  "sshUser": "ubuntu",
+  "vmHost": "192.0.2.128",
+  "interface": "Ethernet",
+  "host": "198.51.100.20",
+  "subnet": "198.51.100.0/24"
+}

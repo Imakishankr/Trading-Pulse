@@ -25,3 +25,4 @@ MobileFirewall.ps1
 check.html
 .vscode/
 .idea/
+*.local.json

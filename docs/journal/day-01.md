@@ -40,6 +40,10 @@ Added the [strategy panel](../../README.md#strategy-panel). The desk can now use
 
 Added an owner login and saved watchlists, a trend-confirmed breakout preset, session comparisons and a trade journal. A simulated gap through a stop confirmed that the journal records the sampled loss even when it exceeds the planned risk. Tested private endpoint permissions, logout and login throttling with a temporary account. The screenshots and credentials of the real owner remain outside Git.
 
+## Configuration checkpoint
+
+Confirmed the single administrator login works. Compared 17 deployment files with Git and recorded the [Windows and VMware setup](../../deployment/README.md). Machine-specific addresses remain in a separate local profile. No broker or trading settings were changed.
+
 ## What remains open
 
 Paper results omit fees, spread, slippage and available liquidity. The schedule does not include exchange holidays or special sessions. Live broker execution, partial fills and recovery after a real outage remain unverified.

@@ -34,6 +34,8 @@ Live trading is locked by default. We tested the Kite Connect order path with si
 
 ## Where to start
 
+- **Restore the Windows connection** - Use the [deployment record and Windows profile](deployment/README.md).
+
 - **First installation** — Follow [VMware deployment](#vmware-deployment), then [practice with a paper strategy](#practice-first).
 - **Phone access** — Follow [read-only mobile access](#read-only-mobile-access).
 - **Development** — Run the [tests and package build](#development-and-packaging). Record each working day's results in the [project journal](docs/journal/README.md). Use the [changelog](CHANGELOG.md) for shipped versions.
