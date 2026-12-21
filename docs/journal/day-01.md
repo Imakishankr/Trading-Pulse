@@ -32,6 +32,10 @@ Follow Indian equities from a desktop or phone and test buy and sell rules on a 
 - Verified that the mobile relay served chart data and blocked private state and strategy requests.
 - Verified the package checksum, generated starter data on Ubuntu and passed the [first GitHub Actions run](https://github.com/Imakishankr/Trading-Pulse/actions/runs/50732273949).
 
+## Follow-up on the same day · v0.2.0
+
+Added the [strategy panel](../../README.md#strategy-panel). The desk can now use an indicator combination to filter paper entries and exit long paper positions. Mobile users can compare signals without starting a strategy. Tested stale quotes, incomplete candles, mixed votes, stop and target exits, and changes to the selected exchange. No live orders were submitted.
+
 ## What remains open
 
 Paper results omit fees, spread, slippage and available liquidity. The schedule does not include exchange holidays or special sessions. Live broker execution, partial fills and recovery after a real outage remain unverified.

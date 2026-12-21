@@ -13,7 +13,7 @@
 <div class=row style="margin:12px 0"><span id=price></span><b id=change></b><small id=date></small><nav id=ranges class=end></nav></div>
 <div class=row><small style="color:#7aaaff">━ EMA 9</small><small style="color:#ffc070">━ EMA 21</small><small><span id=interval>Daily candles</span> · Volume</small></div>
 <div id=info></div><canvas id=chart></canvas><small id=source></small></section>
-<div id=cards></div>
+<div id=strategyPanel></div><div id=cards></div>
 <section><div class=row><h3>Daily strategy backtest</h3><small>Long only · 1 share</small><select class=end id=mode><option>Trend + momentum</option><option>EMA only</option></select></div><div id=stats class=row></div><details><summary>Strategy rules & simulated trades</summary><div id=rules></div><table id=log></table></details></section>
 <footer>Yahoo Finance · Prices may be delayed. Today's candle can change. Daily history refreshes every five minutes. Watchlist prices refresh about once a minute. Signals are experimental. Charts do not submit orders. Returns exclude fees, taxes, slippage and dividends.</footer></div></main>
 <script src="snapshot.js"></script><script>
@@ -28,6 +28,7 @@ function analyze(b){
  return {fast,slow,rsi,line,sig,votes}
 }
 function tabs(id,opts,current,fn){$(id).replaceChildren(...Object.entries(opts).map(([v,t])=>{let b=document.createElement('button');b.textContent=t;b.className=v==current?'on':'';b.onclick=()=>fn(v);return b}))}
+const paintPanel=typeof setupPanel==='function'?setupPanel():()=>{}
 function render(){
  tabs('ex',{NS:'NSE',BO:'BSE'},exchange,v=>{exchange=v;key=keys()[0];render();refresh();syncList()})
  tabs('ranges',{1:'1D',21:'1M',63:'3M',126:'6M',250:'1Y'},period,v=>{period=+v;render()})
@@ -38,7 +39,7 @@ function render(){
  btn.innerHTML='<span><b></b><small>'+(q?ageLabel(q):'Daily '+b.at(-1)[0].slice(5))+'</small></span><svg width="54" height="30"><polyline fill="none" stroke="'+(d>=0?'#42e1b0':'#ff788b')+'" stroke-width="1.6" points="'+points.map((x,i)=>[i*1.9,27-24*(x-lo)/(hi-lo||1)].join(',')).join(' ')+'"/></svg><span>'+fmt(q?.price??b.at(-1)[4])+'<small class="'+color(d)+'">'+pct(d)+'</small></span>'
  btn.querySelector('b').textContent=s.split('.')[0];btn.onclick=()=>{key=s;render();syncSelected()};return btn}))
  let x=data[key],b=x.bars,last=b.at(-1),a=analyze(b),v=a.votes.at(-1),q=prices[key],d=q?percent(q):delta(b)
- showPair(key.split('.')[0])
+ showPair(key.split('.')[0]);paintPanel(key)
  $('interval').textContent=intraday()?'1-minute candles · IST':'Daily candles'
 
  $('symbol').textContent=key.split('.')[0];$('company').textContent=x.name
@@ -111,6 +112,6 @@ async function syncList(){
  await Promise.all([1,2].map(async()=>{while(queue.length)await getPrice(queue.shift())}))
  render()
 }
-render();refresh();syncList();setInterval(refresh,300000);setInterval(syncSelected,15000);setInterval(syncList,60000)
+render();refresh();syncList();setInterval(()=>paintPanel(key),3000);setInterval(refresh,300000);setInterval(syncSelected,15000);setInterval(syncList,60000)
 
 </script></html>

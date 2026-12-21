@@ -2,6 +2,7 @@
 from datetime import datetime, timedelta, timezone
 import json, time, math, threading
 from urllib.request import Request,urlopen
+from indicators import evaluate
 
 IST=timezone(timedelta(hours=5, minutes=30))
 cache={}
@@ -46,6 +47,7 @@ def public_quote(symbol):
             req=Request('https://query1.finance.yahoo.com/v8/finance/chart/'+symbol+'?interval=1m&range=1d',headers={'User-Agent':'Mozilla/5.0'})
             with urlopen(req,timeout=8) as f:r=json.load(f)['chart']['result'][0]
             result=parse(symbol,r,time.time())
+            result['analysis']=evaluate(result)
             if old and result['stamp']<old['stamp']:raise ValueError('Regressed')
             if len(cache)>=512:cache.pop(next(iter(cache)),None)
             cache[symbol]=result
@@ -58,4 +60,4 @@ def paper_quote(symbol):
     ex,name=symbol.split(':')
     q=public_quote(name+{'NSE':'.NS','BSE':'.BO'}[ex])
     age=time.time()-q['stamp']
-    return dict(price=q['price'] if not q.get('cached') and -2<=age<=30 else None,stamp=q['stamp'])
+    return dict(price=q['price'] if not q.get('cached') and -2<=age<=30 else None,stamp=q['stamp'],analysis=q.get('analysis',{}))

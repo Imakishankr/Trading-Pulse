@@ -13,7 +13,7 @@ archive=out/f'pulse-{version}.tar.gz'
 git('archive','--format=tar.gz','--output='+str(archive),'HEAD')
 with tarfile.open(archive) as pkg:
     names=set(pkg.getnames())
-    required={'app.py','market.py','prices.js','server.py','login.py','bridge.py','requirements.txt',
+    required={'app.py','market.py','indicators.py','panel.js','prices.js','server.py','login.py','bridge.py','requirements.txt',
               'pulse.service','install.sh','upgrade.sh','desk.html','index.html','VERSION','mobile_charts.py'}
     assert required<=names,required-names
     assert not names.intersection({'pulse.json','mobile.local.json','snapshot.js','pulse.env','.env'})

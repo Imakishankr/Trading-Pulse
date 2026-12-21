@@ -15,6 +15,7 @@ jobs:
           bash -n install.sh
           bash -n upgrade.sh
           python test_market.py
+          python test_indicators.py
           python test_mobile.py
           python test_server.py
           python release.py

@@ -1,6 +1,7 @@
 import asyncio,os,math,secrets,copy
 from app import *
 from market import paper_quote
+from indicators import RULES, agreement
 from mcp import ClientSession,StdioServerParameters
 from mcp.client.stdio import stdio_client
 statefile=Path(os.getenv('STATE_DIRECTORY','.'))/'pulse.json'
@@ -24,6 +25,12 @@ def validate(d):
         if not math.isfinite(v) or round(v,2)!=v:raise ValueError()
         x[n]=v
     if not (0<x['stop']<x['entry']<=x['limit']<x['target'] and 1<=x['quantity']<=100 and x['quantity']*x['limit']<=10000 and (x['limit']-x['stop'])*x['quantity']<=200):raise ValueError()
+    rules=d.get('rules',[])
+    if not isinstance(rules,list) or any(r not in RULES for r in rules) or len(set(rules))!=len(rules):
+        raise ValueError()
+    if rules:
+        if d.get('mode')!='public':raise ValueError()
+        x['rules']=rules
     return x
 
 def armed():
@@ -61,7 +68,7 @@ class Web(Handler):
                     live=d['mode']=='live'
                     today=str(datetime.now(ist).date())
                     if live and (not armed() or state.get('used')==today or not x['symbol'].startswith('NSE:')):raise ValueError()
-                    commit('Started '+('LIVE ' if live else 'paper ')+x['symbol'],config=x,public=d["mode"]=="public",fill=None,exitPending=False,live=live,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
+                    commit('Started '+('LIVE ' if live else 'paper ')+x['symbol'],config=x,public=d["mode"]=="public",fill=None,indicator=None,exitPending=False,live=live,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
         except (KeyError,TypeError,ValueError,OverflowError):return self.send_error(400)
         self.send_response(204);self.end_headers()
 
@@ -82,11 +89,16 @@ async def tick(call,now):
         except Exception:q={'price':None}
     else:q=await call('inspect_market',symbol=x['symbol'],tag=tag)
     p=q['price']
+    rules=x.get('rules',[])
+    vote=agreement(q.get('analysis',{}),rules) if public and p and rules else 0
     with guard:
         if state['tag']!=tag:return
         state.update(price=p,checked=now.isoformat(timespec='seconds'),error='' if p else ('Paper paused. Public quote unavailable or older than 30 seconds.' if public else 'No recent trade'))
+        if rules:
+            state['indicator']={1:'BUY',0:'WAIT',-1:'SELL'}[vote]
         halt=not state['enabled'] or clock>='15:10' or expired
         if phase=='Waiting':
+            if rules and vote!=1:return
             if halt or not p or not x['entry']<=p<=x['limit']:return
             if not live:
                 commit('Paper buy '+str(p),phase='Open',fill=p);return
@@ -96,8 +108,9 @@ async def tick(call,now):
             if public and expired:
                 commit('Paper session expired without a confirmed exit price. P&L unavailable.',phase='Closed',enabled=False)
                 return
-            if p and (halt or p<=x['stop'] or p>=x['target']):
-                commit('Paper sell '+str(p)+' P&L '+str(round((p-s['fill'])*x['quantity'],2)),phase='Closed',enabled=False)
+            if p and (halt or p<=x['stop'] or p>=x['target'] or vote==-1):
+                reason='halt/time' if halt else 'stop' if p<=x['stop'] else 'target' if p>=x['target'] else 'indicator'
+                commit('Paper sell '+str(p)+' ('+reason+')'+' P&L '+str(round((p-s['fill'])*x['quantity'],2)),phase='Closed',enabled=False)
             return
         else:
             parent=next((o for o in q['orders'] if o['tag']==tag and o['transaction_type']=='BUY'),None)

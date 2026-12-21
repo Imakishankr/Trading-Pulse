@@ -7,11 +7,24 @@ body{background:#090e16;color:#edf3ff;font:15px system-ui;margin:4% auto;width:9
 .venue{background:#0d1521;border:1px solid #26364b;border-radius:12px;padding:14px;line-height:1.8}
 .venue strong{font-size:22px;font-weight:600;letter-spacing:-.6px;margin-right:6px}
 .venue small,.depth,.note{font-size:12px;color:#a8b9d0}.depth{margin-top:6px;border-top:1px solid #243143;padding-top:6px}
-</style><script src="/prices.js"></script><div id=pair></div><div class=note>Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><main><section><h2>Price breakout</h2><p>Buy inside the entry band. Sell at the target or stop. One intraday position, long only.</p>
-<form id=f><label>Market and ticker<input required name=symbol value="NSE:RELIANCE"></label><label>Shares<input required name=quantity type=number min=1 max=100 value=1></label>
+</style><script src="/prices.js"></script><div class=picker>
+<label>Exchange<select id=exchange><option>NSE</option><option>BSE</option></select></label>
+<label>Stock symbol<input autocomplete=off id=stock list=stocks maxlength=20 value=RELIANCE placeholder="Enter ticker"></label>
+<datalist id=stocks></datalist>
+</div>
+<style>
+.picker{display:grid;grid-template-columns:minmax(90px,1fr) 3fr;gap:12px}.picker label{min-width:0}
+#ticket{font-size:13px;color:#a4bad3}#planSummary{font-size:13px;line-height:1.65}
+body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
+@media(max-width:600px){body{width:94%}section{padding:14px}h1{font-size:20px}}
+</style>
+<div id=pair></div><div class=note>Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><div id=strategyPanel></div><main><section id=ticketBox><h2>Trade ticket</h2>
+<p id=ticket>Manual price band · No indicator filter</p>
+<button type=button id=manual hidden>Clear indicator plan</button>
+<form id=f><label>Market and ticker<input readonly required name=symbol value="NSE:RELIANCE"></label><label>Shares<input required name=quantity type=number min=1 max=100 value=1></label>
 <label>Buy from ₹<input required name=entry type=number step=.01></label><label>Limit ₹<input required name=limit type=number step=.01></label>
 <label>Stop ₹<input required name=stop type=number step=.01></label><label>Target ₹<input required name=target type=number step=.01></label>
-<select name=mode><option value=public>Paper · Public prices</option><option value=paper>Paper · Kite quotes</option><option id=live value=live disabled>Live · NSE cover order</option></select><button>Start strategy</button></form>
+<select name=mode><option value=public>Paper · Public prices</option><option value=paper>Paper · Kite quotes</option><option id=live value=live disabled>Live · NSE cover order</option></select><div id=planSummary style="width:100%"></div><button id=start>Start strategy</button></form>
 <p id=notice></p><p>Stop &lt; entry ≤ limit &lt; target. Maximum ₹10,000 order value and ₹200 planned risk. Actual loss can exceed this.</p></section>
 <section><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><h3>Activity</h3><pre id=events></pre></section></main>
 <p>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
@@ -20,25 +33,77 @@ const el=id=>document.getElementById(id)
 async function refresh(){
 try{let s=await (await fetch('/state')).json()
 el('armed').textContent=s.armed?'Live enabled today':'Live locked'
-el('live').disabled=!s.armed
+el('live').disabled=!s.armed||!!applied
 el('phase').textContent=(s.live?'LIVE · ':'Paper · ')+s.phase+(s.enabled?'':' · stopped')
 el('position').textContent=s.config?(s.public?'Public paper':'Kite')+'\n'+Object.entries(s.config).map(([k,v])=>k+'  '+v).join('\n')+'\nLast price  '+(s.price??'—')+'\nChecked  '+(s.checked??'—'):'No strategy configured'
+if(s.config?.rules)el('position').textContent+='\nSignal  '+(s.indicator||'Waiting for check')
+if(s.fill&&s.phase==='Open')el('position').textContent+='\nFilled  '+money(s.fill)
 el('error').textContent=s.error||'';el('events').textContent=s.events.join('\n')
 }catch{el('error').textContent='Server disconnected. Check Kite immediately.'}}
 async function send(d){
 try{let r=await fetch('/strategy',{method:'POST',headers:{'X-Pulse':'1'},body:JSON.stringify(d)})
 el('notice').textContent=r.ok?'Request saved':'Rejected. Check limits, active strategy and daily lock.'}
 catch{el('notice').textContent='Request outcome unknown. Verify in Kite.'}refresh()}
-el('f').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(d.mode==='live'&&!confirm('Allow a REAL intraday buy and exit for '+d.quantity+' '+d.symbol+' today?'))return;send(d)}
+el('f').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(applied){
+ if(d.mode!=='public'||applied.symbol!==marketKey()){el('notice').textContent='Apply the plan again for this stock.';return}
+ d.rules=applied.rules
+}
+if(!instrument()){el('notice').textContent='Enter a valid symbol.';return}
+if(d.mode==='live'&&!confirm('Allow a REAL intraday buy and exit for '+d.quantity+' '+d.symbol+' today?'))return;send(d)}
 const field=el('f').elements.symbol
-let timer
+let timer,applied=null
+const ticket=el('f').elements
+const marketKey=()=>instrument()?instrument()+(el('exchange').value==='NSE'?'.NS':'.BO'):''
+function summary(){
+ const [quantity,entry,limit,stop,target]=['quantity','entry','limit','stop','target'].map(k=>Number(ticket[k].value))
+ const valid=Number.isInteger(quantity)&&quantity>0&&quantity<=100&&stop>0&&stop<entry&&entry<=limit&&limit<target
+ const risk=(limit-stop)*quantity,value=limit*quantity
+ const ok=valid&&value<=10000&&risk<=200&&instrument()
+ el('planSummary').textContent=valid?'Order value '+money(value)+' · Risk '+money(risk)+' · Target gain '+money((target-limit)*quantity)+(ok?'':' · Check symbol, quantity and risk limits.'):'Enter a valid buy range, stop and target.'
+ el('start').disabled=!ok
+}
+function resetPlan(){
+ applied=null
+ for(const k of ['entry','limit','stop','target'])ticket[k].value=''
+ el('manual').hidden=true
+ el('ticket').textContent='Manual price band · No indicator filter'
+ el('notice').textContent=''
+ ticket.mode.value='public'
+ ticket.mode.options[1].disabled=false
+ el('live').disabled=true
+ summary()
+}
+el('manual').onclick=()=>{resetPlan();refresh()}
+el('f').oninput=summary
+const paintPanel=setupPanel({desk:true,reset:()=>{if(applied)resetPlan()},apply:plan=>{
+ if(plan.symbol!==marketKey())return
+ applied=plan
+ ;['entry','limit','stop','target'].forEach((k,i)=>ticket[k].value=plan.levels[i].toFixed(2))
+ ticket.mode.value='public'
+ ticket.mode.options[1].disabled=true
+ el('live').disabled=true
+ el('manual').hidden=false
+ el('ticket').textContent=plan.rules.join(' + ').toUpperCase()+' · Buy only on agreement in range. Sell on bearish agreement, target or stop. Prices stay fixed after applying.'
+ el('notice').textContent='Review the paper ticket. No strategy has started yet.'
+ summary()
+ el('ticketBox').scrollIntoView({behavior:'smooth',block:'start'})
+}})
+
 function instrument(){return /^(NSE|BSE):[A-Z0-9&-]{1,20}$/.test(field.value)?field.value.split(':')[1]:''}
 async function sync(){
  const name=instrument()
- if(!name){el('pair').replaceChildren();return}
- showPair(name);await pairPrices(name);if(instrument()===name)showPair(name)
+ paintPanel(marketKey());if(!name){el('pair').replaceChildren();return}
+ showPair(name);await pairPrices(name);if(instrument()===name){showPair(name);paintPanel(marketKey())}
 }
-field.oninput=()=>{field.value=field.value.toUpperCase();clearTimeout(timer);el('pair').replaceChildren();timer=setTimeout(sync,600)}
-sync();setInterval(sync,15000);setInterval(()=>{if(instrument())showPair(instrument())},3000)
+function changeStock(){
+ el('stock').value=el('stock').value.toUpperCase().trim()
+ field.value=el('exchange').value+':'+el('stock').value
+ clearTimeout(timer);resetPlan();el('pair').replaceChildren();paintPanel(marketKey());timer=setTimeout(sync,400)
+}
+el('stock').oninput=changeStock
+el('exchange').onchange=changeStock
+for(const name of 'RELIANCE TCS HDFCBANK INFY ICICIBANK SBIN ITC BHARTIARTL LT AXISBANK WIPRO MARUTI POWERGRID NTPC HCLTECH COALINDIA ULTRACEMCO TECHM ADANIPORTS'.split(' '))el('stocks').append(new Option(name,name))
+summary()
+sync();setInterval(sync,15000);setInterval(()=>{if(instrument()){showPair(instrument());paintPanel(marketKey())}},3000)
 el('halt').onclick=()=>send({action:'halt'});refresh();setInterval(refresh,4000)
 </script>

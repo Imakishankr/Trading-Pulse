@@ -4,7 +4,7 @@ Each entry records one working day. It explains what changed, why we made those 
 
 | Day | Date | Outcome |
 | --- | --- | --- |
-| [Day 1](day-01.md) | 21 December 2026 | Built the dashboard, deployed the Ubuntu service, confirmed phone access and published the first prerelease. |
+| [Day 1](day-01.md) | 21 December 2026 | Built the dashboard, deployed the Ubuntu service, confirmed phone access and published the first prerelease and added the strategy panel. |
 
 ## Add the next entry
 

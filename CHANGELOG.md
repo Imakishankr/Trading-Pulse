@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 0.2.0 — 21 December 2026
+
+- Added selectable intraday EMA, RSI, MACD and VWAP rules to the desktop and read-only mobile views.
+- Added three stop methods, risk-based targets and an editable public paper ticket.
+- Added closed-candle checks and paper-only indicator exits. The broker path rejects indicator strategies.
+- Added tests for data age, rule agreement, price bands, protective exits and stock switching.
+
 ## 0.1.0
 
 First version-controlled release. Includes the Ubuntu service, NSE/BSE chart viewer,

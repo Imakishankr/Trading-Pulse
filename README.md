@@ -2,7 +2,7 @@
 
 Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
 
-**[v0.1.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.1.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Release history](CHANGELOG.md)
+**[v0.2.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.2.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Release history](CHANGELOG.md)
 
 ## What you can do
 
@@ -44,13 +44,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.1.0.tar.gz user@VM_IP:
+    scp pulse-0.2.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.1.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.2.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -77,11 +77,12 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
     python test_server.py
     python test_market.py
+    python test_indicators.py
     python test_mobile.py
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. The optional Windows Edge tests need a snapshot or the existing tunnel on 8771.
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.1.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.2.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 
@@ -93,6 +94,26 @@ Use a Kite Connect application with quotes and order permissions and a redirect 
     sudo systemctl restart pulse
 
 This verifies the user ID, saves the token in /etc/pulse.env and clears live arming. The API secret is not saved. Repeat after session expiry, normally 06:00 IST the next day. Avoid restarting with open positions. Use sudo journalctl -u pulse for service diagnostics. Persistent state is /var/lib/pulse/pulse.json. Never restore an old snapshot or run two copies against the same account.
+
+## Strategy panel
+
+Choose an exchange and stock at the top of the desk. Select one or more of the following rules. The panel reads completed one-minute candles from the current reported session. Its intraday signals are independent of the charts' daily backtest.
+
+| Rule | Buy vote | Sell vote | Minimum history |
+| --- | --- | --- | --- |
+| EMA 9 / 21 | EMA 9 above EMA 21 | EMA 9 below EMA 21 | 21 bars |
+| RSI 14 | Above 55 | Below 45 | 15 bars |
+| MACD 12 / 26 / 9 | Positive histogram | Negative histogram | 34 bars |
+| Session VWAP | Close above VWAP | Close below VWAP | Positive volume |
+
+All selected votes must agree. Neutral, missing or conflicting votes give Wait. So do cached quotes, quotes older than 30 seconds and missing prior-minute candles. A sell signal exits a long paper position. No short position is opened.
+
+1. Compare the example price levels. The reference entry uses the last price, rounded to paise. The buy limit adds 0.1% rounded up. Stop options are 1.5 times Wilder ATR(14) below entry, the last five completed bars' low, or 1% below entry. These are simulation assumptions.
+2. Pick a target at 1, 1.5, 2 or 3 times the distance between the limit and stop, added to the limit. For example, a ₹100 entry, ₹100.10 limit and ₹99 stop give a ₹102.30 target at 2 times risk.
+3. Choose **Apply to paper ticket**, review or edit the fixed prices and quantity, then choose **Start strategy**. The engine checks the selected rules again on every eligible sample. A buy also requires a price inside the band. A stop, target or time exit still works without a sell vote when a fresh sample is available.
+4. Changing the preview does not modify a running strategy. Review the position card for its saved rules. Clear the indicator plan for manual price-band mode. The mobile panel is read-only.
+
+The EMA, RSI and MACD calculations start with the session's available bars. Quotes may have gaps. VWAP uses typical candle price times volume. Indicator values can differ from a broker chart that carries previous sessions forward. See [indicator calculations](indicators.py) and [paper tests](test_indicators.py).
 
 ## Practice first
 

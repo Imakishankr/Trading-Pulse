@@ -31,6 +31,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path in ['/','/snapshot.js','/prices.js']:
             body=(root/('index.html' if self.path=='/' else self.path[1:])).read_bytes()
+            if self.path=='/prices.js':
+                body+=b'\n'+(root/'panel.js').read_bytes()
             mime='text/html' if self.path=='/' else 'text/javascript'
         elif re.fullmatch(r'/market/[A-Z0-9&-]{1,24}[.](NS|BO)',self.path):
             try:body=json.dumps(dict(public_quote(self.path[8:]),serverTime=int(time.time())),allow_nan=False).encode()
