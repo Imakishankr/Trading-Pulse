@@ -1,0 +1,19 @@
+[Unit]
+Description=Pulse strategy server
+After=network-online.target
+[Service]
+User=pulse
+WorkingDirectory=/opt/pulse
+EnvironmentFile=/etc/pulse.env
+Environment=TZ=Asia/Kolkata
+StateDirectory=pulse
+ExecStart=/opt/pulse/env/bin/python -B server.py
+Restart=always
+RestartSec=5
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+[Install]
+WantedBy=multi-user.target

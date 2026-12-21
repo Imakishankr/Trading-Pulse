@@ -1,0 +1,44 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pulse · Strategy desk</title>
+<style>
+body{background:#090e16;color:#edf3ff;font:15px system-ui;margin:4% auto;width:92%;max-width:990px}header,main,form{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header{justify-content:space-between}a,h1,b{color:#42e1b0}section{background:#111a27;border:1px solid #263244;border-radius:16px;padding:24px;flex:1;min-width:260px}main{align-items:stretch;margin:20px 0}label{flex:1;min-width:135px}input,button,select{font:inherit;color:white;background:#192536;padding:12px;border:1px solid #344357;border-radius:8px;width:100%;box-sizing:border-box;margin-top:6px}button{font-weight:bold;cursor:pointer;background:#42e1b0;color:#081923}#halt{background:#ff8192}p,label,pre{color:#adbed3;line-height:1.6}pre{white-space:pre-wrap;overflow-wrap:anywhere}#error,#notice{color:#ffbe74}button:disabled{opacity:.5}</style>
+<header><h1>Pulse / Strategy desk</h1><a href="/charts">Market charts ↗</a><b id=armed></b></header>
+<style>
+#pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(222px,1fr));gap:12px;margin:12px 0}
+.venue{background:#0d1521;border:1px solid #26364b;border-radius:12px;padding:14px;line-height:1.8}
+.venue strong{font-size:22px;font-weight:600;letter-spacing:-.6px;margin-right:6px}
+.venue small,.depth,.note{font-size:12px;color:#a8b9d0}.depth{margin-top:6px;border-top:1px solid #243143;padding-top:6px}
+</style><script src="/prices.js"></script><div id=pair></div><div class=note>Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><main><section><h2>Price breakout</h2><p>Buy inside the entry band. Sell at the target or stop. One intraday position, long only.</p>
+<form id=f><label>Market and ticker<input required name=symbol value="NSE:RELIANCE"></label><label>Shares<input required name=quantity type=number min=1 max=100 value=1></label>
+<label>Buy from ₹<input required name=entry type=number step=.01></label><label>Limit ₹<input required name=limit type=number step=.01></label>
+<label>Stop ₹<input required name=stop type=number step=.01></label><label>Target ₹<input required name=target type=number step=.01></label>
+<select name=mode><option value=public>Paper · Public prices</option><option value=paper>Paper · Kite quotes</option><option id=live value=live disabled>Live · NSE cover order</option></select><button>Start strategy</button></form>
+<p id=notice></p><p>Stop &lt; entry ≤ limit &lt; target. Maximum ₹10,000 order value and ₹200 planned risk. Actual loss can exceed this.</p></section>
+<section><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><h3>Activity</h3><pre id=events></pre></section></main>
+<p>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
+<script>
+const el=id=>document.getElementById(id)
+async function refresh(){
+try{let s=await (await fetch('/state')).json()
+el('armed').textContent=s.armed?'Live enabled today':'Live locked'
+el('live').disabled=!s.armed
+el('phase').textContent=(s.live?'LIVE · ':'Paper · ')+s.phase+(s.enabled?'':' · stopped')
+el('position').textContent=s.config?(s.public?'Public paper':'Kite')+'\n'+Object.entries(s.config).map(([k,v])=>k+'  '+v).join('\n')+'\nLast price  '+(s.price??'—')+'\nChecked  '+(s.checked??'—'):'No strategy configured'
+el('error').textContent=s.error||'';el('events').textContent=s.events.join('\n')
+}catch{el('error').textContent='Server disconnected. Check Kite immediately.'}}
+async function send(d){
+try{let r=await fetch('/strategy',{method:'POST',headers:{'X-Pulse':'1'},body:JSON.stringify(d)})
+el('notice').textContent=r.ok?'Request saved':'Rejected. Check limits, active strategy and daily lock.'}
+catch{el('notice').textContent='Request outcome unknown. Verify in Kite.'}refresh()}
+el('f').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(d.mode==='live'&&!confirm('Allow a REAL intraday buy and exit for '+d.quantity+' '+d.symbol+' today?'))return;send(d)}
+const field=el('f').elements.symbol
+let timer
+function instrument(){return /^(NSE|BSE):[A-Z0-9&-]{1,20}$/.test(field.value)?field.value.split(':')[1]:''}
+async function sync(){
+ const name=instrument()
+ if(!name){el('pair').replaceChildren();return}
+ showPair(name);await pairPrices(name);if(instrument()===name)showPair(name)
+}
+field.oninput=()=>{field.value=field.value.toUpperCase();clearTimeout(timer);el('pair').replaceChildren();timer=setTimeout(sync,600)}
+sync();setInterval(sync,15000);setInterval(()=>{if(instrument())showPair(instrument())},3000)
+el('halt').onclick=()=>send({action:'halt'});refresh();setInterval(refresh,4000)
+</script>

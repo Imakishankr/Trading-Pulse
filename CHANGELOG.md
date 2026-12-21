@@ -1,0 +1,26 @@
+# Pulse release history
+
+## 0.1.0
+
+First version-controlled release. Includes the Ubuntu service, NSE/BSE chart viewer,
+public paper strategy, private Kite MCP bridge and read-only mobile relay.
+Default live trading stays locked. Market snapshots are generated during setup.
+No production orders have been validated.
+
+## Development workflow
+
+1. Create a GitHub issue with the expected behavior and a paper-mode acceptance test.
+2. Branch from main using git switch -c feature/short-name.
+3. Run the tests in README.md and submit a pull request. Check failures and review
+   changes to broker access, risk limits and data freshness separately.
+4. For a release, update VERSION and add a dated entry here. After merging, tag the
+   tested main commit with git tag -a vX.Y.Z -m "Pulse X.Y.Z". Run python release.py
+   and retain both files in dist. GitHub Actions also tests and packages each push.
+5. Stage approved releases on Ubuntu. Do not automatically deploy on push.
+
+## Suggested backlog
+
+- Verify session holidays and special sessions against exchange calendars.
+- Add replay tests for delayed quotes, gaps, partial fills and restart recovery.
+- Include explicit fees, spread and slippage assumptions in paper results.
+- Rehearse recovery from an interrupted installation on a disposable guest.

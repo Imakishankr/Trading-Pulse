@@ -1,0 +1,30 @@
+from mobile_charts import *
+from threading import Thread
+from unittest.mock import patch,MagicMock
+upstream=MagicMock()
+upstream.getresponse.return_value.status=200
+upstream.getresponse.return_value.read.return_value=b'public'
+upstream.getresponse.return_value.getheader.return_value='text/plain'
+relay=patch('mobile_charts.HTTPConnection',return_value=upstream)
+relay.start()
+with ThreadingHTTPServer(('127.0.0.1',0),Charts) as s:
+    s.allowed=IPv4Network('127.0.0.0/8')
+    Thread(target=s.serve_forever,daemon=True).start()
+    def check(path,expected,method='GET'):
+        c=HTTPConnection(*s.server_address)
+        c.request(method,path,headers={'Host':f'{HOST}:{PORT}'})
+        r=c.getresponse()
+        assert r.status==expected,(path,r.status)
+        r.read()
+        c.close()
+    check('/',200)
+    check('/market/TCS.BO',200)
+    check('/state',404)
+    check('/strategy',501,'POST')
+    check('/market/../state',404)
+    s.allowed=set()
+    check('/',403)
+    s.shutdown()
+    assert upstream.request.call_count==2
+    relay.stop()
+    print('PASS')

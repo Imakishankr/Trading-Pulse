@@ -1,0 +1,82 @@
+# Pulse for Ubuntu Server 24.04 LTS
+
+This is a single-user prototype. The private local MCP process uses Kite Connect. It does not use the hosted Kite MCP. The charts and public paper mode use Yahoo Finance. Quotes may be delayed, especially on BSE. Their EMA and MACD backtest never submits orders.
+
+## VMware deployment
+
+Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabled, network access, 2 vCPUs, 4 GB RAM and 25 GB disk. Keep the host awake, disable automatic suspend and enable time sync. NAT works for outbound requests. Check the public egress IP with your network provider. A static guest IP alone does not meet the broker requirement. Do not expose port 8770 publicly.
+
+From PowerShell in the project directory, substitute the Ubuntu username and VM address.
+
+    scp pulse-0.1.0.tar.gz user@VM_IP:
+    ssh user@VM_IP
+
+Inside Ubuntu run
+
+    mkdir -p ~/pulse
+    tar -xzf ~/pulse-0.1.0.tar.gz -C ~/pulse
+    cd ~/pulse
+    sudo bash install.sh
+    sudo systemctl status pulse
+    timedatectl status
+    /opt/pulse/env/bin/python test_server.py
+
+On first installation the installer generates snapshot.js from public data. If quotes are unavailable, retry before starting the service. The installer installs Python venv, downloads dependencies and starts a systemd service at boot. Run only on a trusted, single-user VM. The dashboard relies on localhost and SSH for access. Other accounts on that VM can also access it.
+
+From Windows keep this tunnel open and browse http://127.0.0.1:8770 in your browser. If the Windows preview is running, use 8771 for the first port after -L and open http://127.0.0.1:8771. Closing SSH leaves the server running.
+
+    ssh -N -L 8770:127.0.0.1:8770 user@VM_IP
+
+## Read-only mobile access
+
+Use local port 8771 for the SSH tunnel. On the Windows host, create mobile.local.json alongside mobile_charts.py. Replace these documentation addresses with your actual LAN address and subnet.
+
+    {"host":"192.0.2.10","subnet":"192.0.2.0/24"}
+
+Run python mobile_charts.py. Allow TCP port 8780 only for that local address, program and trusted subnet. Browse http://192.0.2.10:8780 on the phone using the actual host address. All devices on that subnet can read public charts over HTTP. Keep the private desk behind SSH. Without a configuration file the relay binds only to loopback.
+
+## Development and packaging
+
+Use Git and Python 3.12. Create a virtual environment and install requirements.txt. Run these tests without broker credentials.
+
+    python test_server.py
+    python test_market.py
+    python test_mobile.py
+
+For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. The optional Windows Edge tests need a snapshot or the existing tunnel on 8771.
+
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.1.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+
+For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
+
+## Connect Kite
+
+Use a Kite Connect application with quotes and order permissions and a redirect URL you control. For a loopback redirect use http://127.0.0.1:8781/ if accepted by your developer console. The browser can show a connection error there. Copy the full resulting URL to the hidden terminal prompt. Never send credentials in chat. Use only trusted redirect URLs.
+
+    sudo /opt/pulse/env/bin/python /opt/pulse/login.py
+    sudo systemctl restart pulse
+
+This verifies the user ID, saves the token in /etc/pulse.env and clears live arming. The API secret is not saved. Repeat after session expiry, normally 06:00 IST the next day. Avoid restarting with open positions. Use sudo journalctl -u pulse for service diagnostics. Persistent state is /var/lib/pulse/pulse.json. Never restore an old snapshot or run two copies against the same account.
+
+## Practice first
+
+Choose NSE:SYMBOL or BSE:SYMBOL using the exact Kite tradingsymbol. Enter quantity and prices in rupees on the correct tick grid. Start in paper mode. Public paper mode uses Yahoo Finance prices up to 30 seconds old, with no broker login. Older or cached quotes pause simulated fills. Kite paper and live modes require Kite quotes. One strategy is active at a time. Entries run on weekdays from 09:16 until 15:00 IST for the selected day. A trade within the configured band triggers a buy even if the first sample is already inside. No entry if price jumps over the limit. The sample must be at most 30 seconds old. No exchange holiday or special-session calendar is included.
+
+Paper fills use sampled prices without fees, liquidity or slippage. The target and stop are evaluated at each poll. Exits are requested from 15:10. A halt stops new entries and requests cancellation or exit during the next successful cycle. Check the activity log and Kite directly. A paper position awaiting quotes can remain open.
+
+## Live mode
+
+Do not use with real funds until you independently validate order permissions, CO eligibility, broker responses, partial fills, stop behavior, reconnection and square-off. Live integration has only been mock tested. Confirm compliance with current broker rules and register the static public IP. No other trader or app should handle the same symbol concurrently.
+
+For an explicitly authorized live session only, use sudoedit /etc/pulse.env to set ARM_DATE to today's IST date in YYYY-MM-DD format, then sudo systemctl restart pulse. Select Live and confirm the exact strategy. Clear ARM_DATE and restart after closing all trades. This lock controls new entries. Existing live strategies can still attempt exits.
+
+Only eligible NSE cash intraday cover orders are supported. Maximum one live submission per IST day, 100 shares, ₹10,000 entry value and ₹200 planned risk. These are software limits, not guarantees. A limit buy includes a mandatory stop trigger. Target and time exits require the server and broker connection. The broker may reject an order or fail to fill a stop. Actual losses can exceed planned risk. No unattended operation is recommended.
+
+If any confirmation is missing, a partial fill occurs, a stop is absent or the dashboard disconnects, immediately inspect and manage orders and positions in Kite. Ambiguous submissions are not automatically repeated. For unresolved state, stop the service after verifying broker positions and orders, preserve the state file and reconcile manually before restarting. Stopping the service does not cancel or flatten anything.
+
+## References
+
+- https://kite.trade/docs/connect/v3/user/
+- https://kite.trade/docs/connect/v3/orders/
+- https://support.zerodha.com/category/trading-and-markets/general-kite/kite-api/articles/static-ip
+- https://support.zerodha.com/category/trading-and-markets/charts-and-orders/order/articles/what-are-cover-orders-and-how-to-use-them

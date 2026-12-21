@@ -1,0 +1,116 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pulse | Indian equities</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e16;color:#eef4ff;font:14px system-ui;font-variant-numeric:tabular-nums;--g:#42e1b0;--r:#ff788b;--b:#243041}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:17px 4%;border-bottom:1px solid var(--b);background:#101722}strong{font-size:22px;letter-spacing:-1px}small,footer,#info{color:#98a9bf;font-size:12px}button,input,select{color:inherit;background:#192435;border:1px solid var(--b);border-radius:8px;font:inherit;padding:8px 12px;cursor:pointer}button:hover,select:hover{border-color:var(--g)}.on{background:var(--g);color:#071e1c;font-weight:650}nav{gap:3px;background:#080f19;padding:4px;border-radius:10px}nav button{background:none;border:none;padding:6px 13px}.end{margin-left:auto}main{width:94%;max-width:1480px;margin:24px auto;display:grid;grid-template-columns:305px 1fr;gap:18px}section,aside,article{background:#111a27;border:1px solid var(--b);border-radius:15px;overflow:hidden}aside{align-self:start}section,.pad{padding:20px}h3{margin:0;font-size:16px}form{display:flex;margin-top:16px;gap:6px}input{width:100%;min-width:0;background:#0a111d;cursor:text}.stock{width:100%;display:flex;align-items:center;text-align:left;justify-content:space-between;padding:13px 17px;background:none;border:0;border-top:1px solid #202b3b;border-radius:0}.stock.active{background:#153337;box-shadow:inset 3px 0 var(--g)}.stock span:last-child{text-align:right}.stock small{display:block;margin-top:3px}.up{color:var(--g)}.down{color:var(--r)}#price{font-size:31px;font-weight:600;letter-spacing:-1px}#chart{display:block;width:100%;height:340px;cursor:crosshair}#info{margin:14px 0 0;min-height:20px}#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:14px 0}article{padding:15px}article b{display:block;font-size:20px;margin:6px 0}#signal{padding:6px 12px;border-radius:7px;background:#223143;font-weight:600}footer{padding:16px 3%;line-height:1.7}summary{cursor:pointer;color:#bbccde}details{margin-top:14px;color:#99abc3;line-height:1.7}table{width:100%;text-align:left;font-size:13px}td{border-top:1px solid var(--b);padding:6px 0}#msg{color:#f5bb71}#wrap{min-width:0}#stats{margin-top:15px;gap:26px}#stats b{display:block;margin-top:4px} @media(max-width:960px){main{grid-template-columns:1fr}#list{max-height:205px;overflow:auto}section{padding:14px}#cards{gap:6px}article{padding:10px}article b{font-size:16px}header{gap:8px}#chart{height:280px}}
+</style>
+<header><svg width="36" height="36" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42e1b0"/><path d="M5 20H11L15 9L21 27L25 16H31" fill="none" stroke="#092524" stroke-width="3" stroke-linejoin="round"/></svg><strong>Pulse</strong><small>Indian equities</small><nav class=end id=ex></nav><small id=status></small><button id=refresh>↻ Refresh</button></header>
+<style>
+#pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(222px,1fr));gap:12px;margin:12px 0}
+.venue{background:#0d1521;border:1px solid #26364b;border-radius:12px;padding:14px;line-height:1.8}
+.venue strong{font-size:22px;font-weight:600;letter-spacing:-.6px;margin-right:6px}
+.venue small,.depth,.note{font-size:12px;color:#a8b9d0}.depth{margin-top:6px;border-top:1px solid #243143;padding-top:6px}
+</style><script src="prices.js"></script><div class=note style="margin:12px 3%">Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><main><aside><div class=pad><div class=row><h3>Watchlist</h3><small class=end id=count></small></div><form id=add><input id=ticker placeholder="Add ticker, e.g. WIPRO" required maxlength=24 pattern="[A-Za-z0-9&amp;\-]+"><button class=on>+</button></form><small id=msg></small></div><div id=list></div></aside>
+<div id=wrap><div id=pair></div><section><div class=row><strong id=symbol></strong><small id=company></small><span class=end id=signal></span></div>
+<div class=row style="margin:12px 0"><span id=price></span><b id=change></b><small id=date></small><nav id=ranges class=end></nav></div>
+<div class=row><small style="color:#7aaaff">━ EMA 9</small><small style="color:#ffc070">━ EMA 21</small><small><span id=interval>Daily candles</span> · Volume</small></div>
+<div id=info></div><canvas id=chart></canvas><small id=source></small></section>
+<div id=cards></div>
+<section><div class=row><h3>Daily strategy backtest</h3><small>Long only · 1 share</small><select class=end id=mode><option>Trend + momentum</option><option>EMA only</option></select></div><div id=stats class=row></div><details><summary>Strategy rules & simulated trades</summary><div id=rules></div><table id=log></table></details></section>
+<footer>Yahoo Finance · Prices may be delayed. Today's candle can change. Daily history refreshes every five minutes. Watchlist prices refresh about once a minute. Signals are experimental. Charts do not submit orders. Returns exclude fees, taxes, slippage and dividends.</footer></div></main>
+<script src="snapshot.js"></script><script>
+const $=id=>document.getElementById(id), data=window.seed, online=location.protocol==='http:', fmt=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), pct=n=>(n>0?'+':'')+n.toFixed(2)+'%',color=n=>n>0?'up':n<0?'down':'',failed=new Set,updated=new Set
+let exchange='NS',key='RELIANCE.NS',period=1,busy=false
+const keys=()=>Object.keys(data).filter(s=>s.endsWith('.'+exchange)), delta=b=>100*(b.at(-1)[4]/b.at(-2)[4]-1)
+function ema(a,n){let v=a[0];return a.map(x=>v+=(x-v)*2/(n+1))}
+function analyze(b){
+ let p=b.map(v=>v[4]),fast=ema(p,9),slow=ema(p,21),mac=ema(p,12),long=ema(p,26),line=mac.map((x,i)=>x-long[i]),sig=ema(line,9),gain=0,loss=0
+ let rsi=p.map((x,i)=>{if(!i)return 50;let d=x-p[i-1],n=Math.min(i,14);gain+=(Math.max(d,0)-gain)/n;loss+=(Math.max(-d,0)-loss)/n;return gain+loss?100*gain/(gain+loss):50})
+ let votes=p.map((_,i)=>{let t=Math.sign(fast[i]-slow[i]);return $('mode').selectedIndex?t:t*(rsi[i]-50)>0&&t*(line[i]-sig[i])>0?t:0})
+ return {fast,slow,rsi,line,sig,votes}
+}
+function tabs(id,opts,current,fn){$(id).replaceChildren(...Object.entries(opts).map(([v,t])=>{let b=document.createElement('button');b.textContent=t;b.className=v==current?'on':'';b.onclick=()=>fn(v);return b}))}
+function render(){
+ tabs('ex',{NS:'NSE',BO:'BSE'},exchange,v=>{exchange=v;key=keys()[0];render();refresh();syncList()})
+ tabs('ranges',{1:'1D',21:'1M',63:'3M',126:'6M',250:'1Y'},period,v=>{period=+v;render()})
+ $('count').textContent=keys().length+' stocks'
+ $('list').replaceChildren(...keys().map(s=>{
+ let b=data[s].bars,q=prices[s],d=q?percent(q)??0:delta(b),btn=document.createElement('button'),points=b.slice(-28).map(v=>v[4]),lo=Math.min(...points),hi=Math.max(...points)
+ btn.className='stock '+(key===s?'active':'')
+ btn.innerHTML='<span><b></b><small>'+(q?ageLabel(q):'Daily '+b.at(-1)[0].slice(5))+'</small></span><svg width="54" height="30"><polyline fill="none" stroke="'+(d>=0?'#42e1b0':'#ff788b')+'" stroke-width="1.6" points="'+points.map((x,i)=>[i*1.9,27-24*(x-lo)/(hi-lo||1)].join(',')).join(' ')+'"/></svg><span>'+fmt(q?.price??b.at(-1)[4])+'<small class="'+color(d)+'">'+pct(d)+'</small></span>'
+ btn.querySelector('b').textContent=s.split('.')[0];btn.onclick=()=>{key=s;render();syncSelected()};return btn}))
+ let x=data[key],b=x.bars,last=b.at(-1),a=analyze(b),v=a.votes.at(-1),q=prices[key],d=q?percent(q):delta(b)
+ showPair(key.split('.')[0])
+ $('interval').textContent=intraday()?'1-minute candles · IST':'Daily candles'
+
+ $('symbol').textContent=key.split('.')[0];$('company').textContent=x.name
+ $('signal').className='end '+color(v);$('signal').textContent='Daily · '+['Bearish','Neutral','Bullish'][v+1]
+ $('price').textContent='₹'+fmt(q?.price??last[4]);$('change').textContent=d==null?'':pct(d);$('change').className=color(d)
+ $('date').textContent=q?tradeTime(q)+' · '+ageLabel(q):'Daily snapshot '+last[0]
+ $('source').textContent=intraday()?'1-minute bars · '+q.day+' · '+q.minutes.length+' candles · Daily indicators below':(period===1?'Intraday unavailable · Showing daily history · ':'')+(failed.has(key)?'Update failed · Cached':updated.has(key)?'Fetched':'Saved snapshot')+' '+new Date(x.at*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · '+Math.min(period===1?63:period,b.length)+' sessions'
+ let gap=a.fast.at(-1)-a.slow.at(-1),r=a.rsi.at(-1),h=a.line.at(-1)-a.sig.at(-1)
+ $('cards').innerHTML=[['EMA spread',gap,'9 minus 21',gap],['RSI (14)',r,r>=70?'Overbought':r<=30?'Oversold':'Middle range',r-50],['MACD histogram',h,'12 / 26 / 9',h]].map(([t,n,l,c])=>'<article><small>'+t+'</small><b class="'+color(c)+'">'+fmt(n)+'</b><small>'+l+'</small></article>').join('')
+ draw();simulate(b,a.votes)
+}
+function intraday(){return period===1&&prices[key]?.minutes?.length}
+function draw(mouse){
+ let c=$('chart'),w=c.clientWidth,h=c.clientHeight,z=devicePixelRatio;c.width=w*z;c.height=h*z
+ let g=c.getContext('2d');g.scale(z,z);g.font='11px system-ui'
+ let all=intraday()?prices[key].minutes:data[key].bars,span=period===1?(intraday()?all.length:63):period,a=analyze(all),b=all.slice(-span),f=a.fast.slice(-span),s=a.slow.slice(-span),max=Math.max(...b.map(r=>r[2]),...f,...s),min=Math.min(...b.map(r=>r[3]),...f,...s),vol=Math.max(1,...b.map(r=>r[5])),step=(w-72)/b.length,X=i=>(i+.5)*step,Y=n=>16+(max-n)/(max-min||1)*(h-105)
+ function line(x,y,u,v,col){g.strokeStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke()}
+ for(let i=0;i<=4;i++){let n=min+(max-min)*i/4;line(0,Y(n),w-68,Y(n),'#263244');g.fillStyle='#94a6be';g.fillText(fmt(n),w-63,Y(n)+4)}
+ b.forEach(([t,o,hi,lo,p,v],i)=>{let x=X(i),col=p>=o?'#42dca9':'#ff7085',width=Math.max(1,step*.64)
+ line(x,Y(hi),x,Y(lo),col);g.fillStyle=col;g.fillRect(x-width/2,Math.min(Y(o),Y(p)),width,Math.max(1,Math.abs(Y(o)-Y(p))))
+ g.fillStyle=col+'65';g.fillRect(x-width/2,h-26,width,-v/vol*45)
+ if(i%Math.ceil(75/step)===0){g.fillStyle='#91a4be';g.fillText(intraday()?t:t.slice(5),x,h-6)}
+ })
+ g.lineWidth=1.6;for(let i=1;i<b.length;i++){line(X(i-1),Y(f[i-1]),X(i),Y(f[i]),'#7aaaff');line(X(i-1),Y(s[i-1]),X(i),Y(s[i]),'#ffc070')}
+ let i=mouse==null?b.length-1:Math.max(0,Math.min(b.length-1,Math.floor(mouse/step))),r=b[i]
+ if(mouse!=null){g.setLineDash([3,4]);line(X(i),0,X(i),h-22,'#8395ad')}
+ $('info').textContent=r[0]+'   ·   '+['O','H','L','C'].map((l,j)=>l+' '+fmt(r[j+1])).join('    ')+'   ·   Vol '+r[5].toLocaleString('en-IN')
+}
+function simulate(b,v){
+ let entry=null,total=0,trades=[],wins=0
+ for(let i=51;i<b.length;i++){
+ let [date,o]=b[i]
+ if(!entry&&v[i-1]>0)entry=[date,o]
+ else if(entry&&v[i-1]<0){let pnl=o-entry[1];total+=pnl;wins+=pnl>0;trades.push([entry[0],date,fmt(pnl)]);entry=null}
+ }
+ $('stats').innerHTML=[['Position',entry?'Long @ ₹'+fmt(entry[1]):'Flat'],['Closed P&L','₹'+fmt(total)],['Open P&L',entry?'₹'+fmt(b.at(-1)[4]-entry[1]):'—'],['Trades',trades.length],['Win rate',trades.length?pct(wins/trades.length*100).replace('+',''):'—']].map(([l,n])=>'<div><small>'+l+'</small><b>'+n+'</b></div>').join('')
+ $('rules').textContent='From '+b[51][0]+' after 50 warm-up sessions. Bullish when EMA 9 exceeds EMA 21'+($('mode').selectedIndex?'':', RSI exceeds 50 and MACD exceeds its signal line')+'. Bearish when all conditions reverse. Buy on bullish and exit on bearish at the following open. Otherwise hold. Replayed on all loaded daily bars regardless of chart zoom. Latest signal is provisional.'
+ $('log').innerHTML='<tr><th align=left>Entry</th><th align=left>Exit</th><th align=left>P&L (₹)</th></tr>'+trades.reverse().map(t=>'<tr><td>'+t.join('</td><td>')+'</td></tr>').join('')
+}
+async function update(s){
+ try{let res=await fetch('/quote/'+s,{signal:AbortSignal.timeout(18000)});if(!res.ok)throw Error()
+ let x=await res.json();if(data[s]&&x.bars.at(-1)[0]<data[s].bars.at(-1)[0])throw Error()
+ data[s]=x;updated.add(s);failed.delete(s);return true
+ }catch{failed.add(s);return false}
+}
+async function refresh(){
+ if(!online){$('status').textContent='Offline snapshot';$('refresh').disabled=true;return}
+ if(busy)return
+ busy=true;$('status').textContent='Refreshing…';$('refresh').disabled=true
+ let queue=[...new Set([key,...Object.keys(data)])]
+ await Promise.all(Array.from({length:4},async()=>{while(queue.length)await update(queue.shift())}))
+ busy=false;$('refresh').disabled=false;$('status').textContent=Object.keys(data).some(s=>failed.has(s))?'Some quotes cached':'Auto · 5 min';render()
+}
+$('add').onsubmit=async e=>{e.preventDefault();let s=$('ticker').value.toUpperCase()+'.'+exchange
+ if(!online&&!data[s]){$('msg').textContent='Run Start.cmd to add stocks';return}
+ $('msg').textContent='Looking up…'
+ if(data[s]||await update(s)){exchange=s.split('.')[1];key=s;$('ticker').value='';$('msg').textContent='';render()}
+ else $('msg').textContent='Ticker unavailable or insufficient history.'
+}
+$('refresh').onclick=refresh;$('mode').onchange=render;$('chart').onpointermove=e=>draw(e.offsetX);$('chart').onpointerleave=()=>draw();window.onresize=()=>draw()
+async function syncSelected(){
+ if(!online)return
+ const name=key.split('.')[0];await pairPrices(name)
+ if(key.split('.')[0]===name)render()
+}
+async function syncList(){
+ if(!online)return
+ const queue=keys().filter(s=>s!==key)
+ await syncSelected()
+ await Promise.all([1,2].map(async()=>{while(queue.length)await getPrice(queue.shift())}))
+ render()
+}
+render();refresh();syncList();setInterval(refresh,300000);setInterval(syncSelected,15000);setInterval(syncList,60000)
+
+</script></html>
