@@ -2,7 +2,7 @@
 from datetime import datetime, timezone, timedelta
 
 IST = timezone(timedelta(hours=5, minutes=30))
-RULES = ('ema', 'rsi', 'macd', 'vwap')
+RULES = ('ema', 'rsi', 'macd', 'vwap', 'breakout')
 
 
 def smooth(values, period, wilder=False):
@@ -59,6 +59,12 @@ def evaluate(snapshot):
         fast, slow = (smooth(close, n)[-1] for n in (9, 21))
         values['ema'] = [round(fast, 4), round(slow, 4)]
         votes['ema'] = direction(fast - slow, 1e-9)
+        ceiling = max(b[2] for b in bars[-21:-1])
+        floor = min(b[3] for b in bars[-11:-1])
+        if volume > 0:
+            values['breakout'] = [ceiling, floor]
+            votes['breakout'] = (1 if p > ceiling and fast > slow and p > vwap
+                                 else -1 if p < floor or fast < slow else 0)
     if len(bars) >= 34:
         fast, slow = smooth(close, 12)[14:], smooth(close, 26)
         line = [a - b for a, b in zip(fast, slow)]

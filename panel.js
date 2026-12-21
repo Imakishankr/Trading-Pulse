@@ -3,6 +3,7 @@ function setupPanel({desk=false,apply=()=>{},reset=()=>{}}={}){
  const root=document.getElementById('strategyPanel')
  const find=id=>root.querySelector('#'+id)
  const definitions={
+  breakout:['Breakout 20 / 10','Above prior 20 highs with EMA trend and VWAP. Exit below prior 10 lows or on bearish EMA.','21 bars + volume'],
   ema:['EMA 9 / 21','Fast above slow buys, below sells.','21 bars'],
   rsi:['RSI 14','Above 55 buys, below 45 sells.','15 bars'],
   macd:['MACD 12 / 26 / 9','Positive histogram buys, negative sells.','34 bars'],
@@ -34,6 +35,9 @@ function setupPanel({desk=false,apply=()=>{},reset=()=>{}}={}){
  document.head.append(css)
  root.innerHTML=`
  <div class=line><div><h2>Strategy panel</h2><div class=label id=barTime></div></div><span class=badge id=decision>WAIT</span></div>
+ <label class=label>Strategy preset<select id=preset>
+ <option value=breakout>Breakout + trend · 20 / 10</option><option value="ema,rsi" selected>Trend + RSI</option><option value="macd,vwap">MACD + VWAP</option><option value="">Custom combination</option>
+ </select></label>
  <div class=grid>${Object.entries(definitions).map(([id,[title,hint]])=>`
  <label class=rule><span><input type=checkbox value="${id}" ${['ema','rsi'].includes(id)?'checked':''}>${title}</span>
  <span class=reading id="reading-${id}">—</span><span id="vote-${id}"></span><span class=label>${hint}</span></label>`).join('')}</div>
@@ -67,6 +71,9 @@ function setupPanel({desk=false,apply=()=>{},reset=()=>{}}={}){
   else if(keys.every(k=>votes[k]===1)){result=1;why='All selected indicators are bullish. Entry also requires a price inside the buy range.'}
   else if(keys.every(k=>votes[k]===-1)){result=-1;why='All selected indicators are bearish. Exit an existing long position. No short entry.'}
   else why='Selected indicators are mixed or neutral. Wait for agreement.'
+  if(keys.length===1&&keys[0]==='breakout'&&ready&&vals.breakout){
+   why+=' Prior high '+money(vals.breakout[0])+' · Prior low '+money(vals.breakout[1])+'.'
+  }
   find('decision').dataset.v=result
   find('decision').textContent=({1:'BUY',0:'WAIT','-1':'SELL'})[result]
   find('explain').textContent=why
@@ -84,7 +91,14 @@ function setupPanel({desk=false,apply=()=>{},reset=()=>{}}={}){
    find('copyPlan').disabled=!lastPlan
   }
  }
- root.onchange=()=>{reset();render(symbol)}
+ root.onchange=e=>{
+  const preset=find('preset')
+  if(e.target===preset&&preset.value){
+   for(const c of root.querySelectorAll('input'))c.checked=preset.value.split(',').includes(c.value)
+  }else if(e.target.type==='checkbox')preset.value=''
+  reset();render(symbol)
+  root.dispatchEvent(new CustomEvent('rulesChanged',{detail:selected()}))
+ }
  if(desk)find('copyPlan').onclick=()=>{render(symbol);if(lastPlan)apply(lastPlan)}
  return render
 }

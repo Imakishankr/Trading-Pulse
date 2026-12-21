@@ -1,7 +1,29 @@
-<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Pulse · Strategy desk</title>
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Trading Pulse · Paper desk</title>
 <style>
 body{background:#090e16;color:#edf3ff;font:15px system-ui;margin:4% auto;width:92%;max-width:990px}header,main,form{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header{justify-content:space-between}a,h1,b{color:#42e1b0}section{background:#111a27;border:1px solid #263244;border-radius:16px;padding:24px;flex:1;min-width:260px}main{align-items:stretch;margin:20px 0}label{flex:1;min-width:135px}input,button,select{font:inherit;color:white;background:#192536;padding:12px;border:1px solid #344357;border-radius:8px;width:100%;box-sizing:border-box;margin-top:6px}button{font-weight:bold;cursor:pointer;background:#42e1b0;color:#081923}#halt{background:#ff8192}p,label,pre{color:#adbed3;line-height:1.6}pre{white-space:pre-wrap;overflow-wrap:anywhere}#error,#notice{color:#ffbe74}button:disabled{opacity:.5}</style>
-<header><h1>Pulse / Strategy desk</h1><a href="/charts">Market charts ↗</a><b id=armed></b></header>
+<style>
+body{margin:22px auto;font-variant-numeric:tabular-nums}button.compact,.tools select,.tools input{width:auto;margin:0;padding:9px 12px;font-size:13px}
+button.subtle{background:#1a293b;color:#d8e5f4;border-color:#344357}
+.tools{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.tools h2{margin:0 auto 0 0;font-size:17px}
+nav{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 18px}nav a{text-decoration:none;color:#aebed5;font-size:14px}
+.slab{margin:16px 0;padding:18px;min-width:0}.strip{display:flex;gap:10px;overflow:auto;padding:14px 0 8px}
+.tile{flex:0 0 168px;background:#0b1420;border-radius:12px;border:1px solid #28394d;position:relative}
+.tile.active{border-color:#42e1b0}.tile button{margin:0;background:none;border:0;text-align:left;color:#dce8f8;padding:12px}
+.tile button.remove{position:absolute;right:0;top:0;width:30px;padding:8px;color:#a6b9cb}
+.tile strong{display:block;font-size:20px;margin:6px 0}.tile small{display:block;font-weight:400;font-size:12px;color:#aabbd1}
+.muted{color:#a6b9d0;font-size:13px;line-height:1.6}.good{color:#42e1b0}.bad{color:#ff8192}.warn{color:#ffc070}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
+.metrics div{background:#0c1521;padding:12px;border-radius:10px;color:#a6b9d0;font-size:13px}.metrics strong{display:block;font-size:21px;margin-top:6px}
+summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px solid #2b3c4e}details p{font-size:14px}
+#activity{max-height:210px;overflow:auto}#review,#watchMsg{overflow-wrap:anywhere}#watchMsg:empty{display:none}
+@media(max-width:560px){.tools input{max-width:145px}.slab{padding:12px}header{gap:8px}nav{gap:10px}}
+</style>
+<header><h1>Pulse / Paper desk</h1><div class=tools><b id=armed></b><span class=muted>Signing out keeps strategies running.</span><button class="compact subtle" id=logout>Sign out</button></div></header>
+<nav><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Paper ticket</a><a href="#journal">Trade journal</a><a href="/charts">Charts ↗</a></nav>
+<section class=slab id=watch><div class=tools><h2>Watchlists</h2><select aria-label="Watchlist" id=listName></select>
+<button class="compact subtle" id=newList>New list</button><button class="compact subtle" id=deleteList>Delete list</button></div>
+<div id=tiles class=strip></div><div class=muted>Choose a stock to load it below. Signals use the selected rules and fresh quotes only.</div>
+<div id=watchMsg class=warn role=status></div></section>
 <style>
 #pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(222px,1fr));gap:12px;margin:12px 0}
 .venue{background:#0d1521;border:1px solid #26364b;border-radius:12px;padding:14px;line-height:1.8}
@@ -18,20 +40,26 @@ body{background:#090e16;color:#edf3ff;font:15px system-ui;margin:4% auto;width:9
 body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 @media(max-width:600px){body{width:94%}section{padding:14px}h1{font-size:20px}}
 </style>
+<div class=tools style="margin-top:10px"><button class="compact subtle" id=addStock>＋ Save selected stock</button><button class="compact subtle" id=compare>Compare strategies</button></div>
+<section class=slab id=review hidden></section>
 <div id=pair></div><div class=note>Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><div id=strategyPanel></div><main><section id=ticketBox><h2>Trade ticket</h2>
 <p id=ticket>Manual price band · No indicator filter</p>
 <button type=button id=manual hidden>Clear indicator plan</button>
 <form id=f><label>Market and ticker<input readonly required name=symbol value="NSE:RELIANCE"></label><label>Shares<input required name=quantity type=number min=1 max=100 value=1></label>
 <label>Buy from ₹<input required name=entry type=number step=.01></label><label>Limit ₹<input required name=limit type=number step=.01></label>
 <label>Stop ₹<input required name=stop type=number step=.01></label><label>Target ₹<input required name=target type=number step=.01></label>
-<select name=mode><option value=public>Paper · Public prices</option><option value=paper>Paper · Kite quotes</option><option id=live value=live disabled>Live · NSE cover order</option></select><div id=planSummary style="width:100%"></div><button id=start>Start strategy</button></form>
+<select name=mode><option value=public>Paper · Public prices</option><option value=paper>Paper · Kite quotes</option><option id=live value=live disabled>Live · NSE cover order</option></select><div id=planSummary style="width:100%"></div><button id=start>Start paper strategy</button></form>
 <p id=notice></p><p>Stop &lt; entry ≤ limit &lt; target. Maximum ₹10,000 order value and ₹200 planned risk. Actual loss can exceed this.</p></section>
-<section><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><h3>Activity</h3><pre id=events></pre></section></main>
+<section><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><div id=openAnalysis class=muted></div><details id=activity><summary>Activity log</summary><pre id=events></pre></details></section></main>
+<section id=journal class=slab><div class=tools><h2>Paper trade journal</h2><select id=filter aria-label="Journal symbol"><option value="">All stocks</option></select></div>
+<div class=metrics id=metrics></div><div id=history></div><div class=muted>Gross results exclude charges and slippage. R is gross P&amp;L divided by initial risk. Only new paper trades are recorded.</div></section>
 <p>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
 <script>
 const el=id=>document.getElementById(id)
 async function refresh(){
-try{let s=await (await fetch('/state')).json()
+try{let response=await fetch('/state');if(response.status===401){location.replace('/');return}
+let s=await response.json()
+if(window.updatePortfolio)window.updatePortfolio(s)
 el('armed').textContent=s.armed?'Live enabled today':'Live locked'
 el('live').disabled=!s.armed||!!applied
 el('phase').textContent=(s.live?'LIVE · ':'Paper · ')+s.phase+(s.enabled?'':' · stopped')
@@ -42,6 +70,7 @@ el('error').textContent=s.error||'';el('events').textContent=s.events.join('\n')
 }catch{el('error').textContent='Server disconnected. Check Kite immediately.'}}
 async function send(d){
 try{let r=await fetch('/strategy',{method:'POST',headers:{'X-Pulse':'1'},body:JSON.stringify(d)})
+if(r.status===401){location.replace('/');return}
 el('notice').textContent=r.ok?'Request saved':'Rejected. Check limits, active strategy and daily lock.'}
 catch{el('notice').textContent='Request outcome unknown. Verify in Kite.'}refresh()}
 el('f').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(applied){
@@ -60,6 +89,7 @@ function summary(){
  const risk=(limit-stop)*quantity,value=limit*quantity
  const ok=valid&&value<=10000&&risk<=200&&instrument()
  el('planSummary').textContent=valid?'Order value '+money(value)+' · Risk '+money(risk)+' · Target gain '+money((target-limit)*quantity)+(ok?'':' · Check symbol, quantity and risk limits.'):'Enter a valid buy range, stop and target.'
+ el('start').textContent=ticket.mode.value==='live'?'Review live strategy':'Start paper strategy'
  el('start').disabled=!ok
 }
 function resetPlan(){
@@ -96,6 +126,7 @@ async function sync(){
  showPair(name);await pairPrices(name);if(instrument()===name){showPair(name);paintPanel(marketKey())}
 }
 function changeStock(){
+ el('review').hidden=true
  el('stock').value=el('stock').value.toUpperCase().trim()
  field.value=el('exchange').value+':'+el('stock').value
  clearTimeout(timer);resetPlan();el('pair').replaceChildren();paintPanel(marketKey());timer=setTimeout(sync,400)
@@ -105,5 +136,8 @@ el('exchange').onchange=changeStock
 for(const name of 'RELIANCE TCS HDFCBANK INFY ICICIBANK SBIN ITC BHARTIARTL LT AXISBANK WIPRO MARUTI POWERGRID NTPC HCLTECH COALINDIA ULTRACEMCO TECHM ADANIPORTS'.split(' '))el('stocks').append(new Option(name,name))
 summary()
 sync();setInterval(sync,15000);setInterval(()=>{if(instrument()){showPair(instrument());paintPanel(marketKey())}},3000)
-el('halt').onclick=()=>send({action:'halt'});refresh();setInterval(refresh,4000)
+el('halt').onclick=()=>send({action:'halt'});setInterval(refresh,4000)
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 </script>
+<script src="/portal.js"></script>
+<script>refresh()</script>

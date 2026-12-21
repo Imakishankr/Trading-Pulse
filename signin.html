@@ -1,0 +1,25 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Sign in · Trading Pulse</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 20% 30%,#113035,transparent 55%),#09111d;color:#f1f5fa;min-height:100vh;display:grid;place-items:center;font:15px system-ui}
+main{width:min(90%,400px);border:1px solid #284251;background:#111c2a;padding:36px;border-radius:20px;box-shadow:0 24px 80px #0003}
+strong,a{color:#52deb6}h1{font-size:27px;letter-spacing:-.8px;margin:28px 0 8px}label,p{color:#b3c1d3;line-height:1.6}
+input,button{width:100%;font:inherit;background:#0c1520;color:white;border-radius:9px;border:1px solid #334458;margin:6px 0 16px;padding:13px}
+button{background:#42e1b0;font-weight:700;color:#0a1f23;cursor:pointer}#message{color:#ffbd7a}a{font-size:14px}
+</style>
+<main><strong>◈ &nbsp; TRADING PULSE</strong><h1>Sign in to your desk</h1><p>Watchlists, paper trades and your journal</p>
+<form><label>Username<input name=name autocomplete=username required maxlength=32 autofocus></label><label>Passphrase<input type=password name=password autocomplete=current-password required maxlength=128></label><button>Sign in</button></form>
+<p role=alert id=message></p><a href="/charts">View public charts ↗</a></main>
+<script>
+document.querySelector('form').onsubmit=async e=>{
+ e.preventDefault()
+ const f=e.currentTarget,m=document.getElementById('message')
+ f.querySelector('button').disabled=true
+ try{
+  const r=await fetch('/login',{method:'POST',headers:{'X-Pulse':'1'},body:JSON.stringify(Object.fromEntries(new FormData(f)))})
+  if(r.ok){location.replace('/');return}
+  m.textContent=r.status===429?'Too many attempts. Wait one minute.':r.status===503?'Set up the owner account on Ubuntu first.':'Check your username and passphrase.'
+ }catch{m.textContent='Connection unavailable. Check the SSH tunnel.'}
+ f.elements.password.value='';f.querySelector('button').disabled=false
+}
+</script></html>

@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 0.3.0 — 21 December 2026
+
+- Added a single-owner portal login, sign-out, session expiry and saved NSE/BSE watchlists.
+- Added a trend-confirmed 20-bar breakout preset and a three-strategy session replay.
+- Added paper trade entry and exit records, stop gaps, gross returns and risk multiples.
+- Preserved anonymous read-only mobile charts. Private endpoints require a signed-in session.
+
 ## 0.2.0 — 21 December 2026
 
 - Added selectable intraday EMA, RSI, MACD and VWAP rules to the desktop and read-only mobile views.

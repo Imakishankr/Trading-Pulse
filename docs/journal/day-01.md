@@ -36,6 +36,10 @@ Follow Indian equities from a desktop or phone and test buy and sell rules on a 
 
 Added the [strategy panel](../../README.md#strategy-panel). The desk can now use an indicator combination to filter paper entries and exit long paper positions. Mobile users can compare signals without starting a strategy. Tested stale quotes, incomplete candles, mixed votes, stop and target exits, and changes to the selected exchange. No live orders were submitted.
 
+## Follow-up · v0.3.0
+
+Added an owner login and saved watchlists, a trend-confirmed breakout preset, session comparisons and a trade journal. A simulated gap through a stop confirmed that the journal records the sampled loss even when it exceeds the planned risk. Tested private endpoint permissions, logout and login throttling with a temporary account. The screenshots and credentials of the real owner remain outside Git.
+
 ## What remains open
 
 Paper results omit fees, spread, slippage and available liquidity. The schedule does not include exchange holidays or special sessions. Live broker execution, partial fills and recovery after a real outage remain unverified.

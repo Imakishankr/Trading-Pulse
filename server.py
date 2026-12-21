@@ -1,4 +1,5 @@
 import asyncio,os,math,secrets,copy
+import owner,portfolio
 from app import *
 from market import paper_quote
 from indicators import RULES, agreement
@@ -38,27 +39,59 @@ def armed():
 class Web(Handler):
     def valid(self):
         return self.headers.get('Host') in ('127.0.0.1:8770','localhost:8770','127.0.0.1:8771')
+    def reply(self,status,body=b'',kind='application/json',cookie=None):
+        self.send_response(status)
+        self.send_header('Content-Type',kind+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Content-Length',str(len(body)))
+        if cookie is not None:
+            self.send_header('Set-Cookie',f'pulse_session={cookie}; Path=/; HttpOnly; SameSite=Strict; Max-Age={owner.TTL if cookie else 0}')
+        self.end_headers()
+        self.wfile.write(body)
     def do_GET(self):
         if not self.valid():return self.send_error(403)
-        if self.path in ('/','/state'):
-            with guard:
-                raw=(root/'desk.html').read_bytes() if self.path=='/' else json.dumps(dict(state,armed=armed())).encode()
-            self.send_response(200)
-            self.send_header('Content-Type',('text/html' if self.path=='/' else 'application/json')+'; charset=utf-8')
-            self.send_header('Cache-Control','no-store')
-            self.send_header('X-Frame-Options','DENY')
-            self.end_headers()
-            self.wfile.write(raw)
-        else:
-            if self.path=='/charts':self.path='/'
-            super().do_GET()
+        if self.path in ('/','/state','/portfolio','/portal.js') or self.path.startswith('/replay/'):
+            signed=owner.session(self.headers.get('Cookie',''))
+            if self.path=='/':
+                return self.reply(200,(root/('desk.html' if signed else 'signin.html')).read_bytes(),'text/html')
+            if not signed:return self.reply(401)
+            if self.path=='/portal.js':return self.reply(200,(root/'portal.js').read_bytes(),'text/javascript')
+            if self.path.startswith('/replay/'):
+                if not re.fullmatch(r'/replay/[A-Z0-9&-]{1,20}[.](NS|BO)',self.path):return self.reply(400)
+                try:result=portfolio.replay(public_quote(self.path[8:]))
+                except Exception:return self.reply(503)
+            else:
+                with guard:
+                    if self.path=='/portfolio':
+                        result=dict(lists=state.get('lists',portfolio.DEFAULT),journal=state.get('journal',[]))
+                    else:
+                        result={k:v for k,v in state.items() if k not in ('lists','journal')}
+                        result.update(armed=armed(),revision=state.get('revision',0))
+            return self.reply(200,json.dumps(result).encode())
+        if self.path=='/charts':self.path='/'
+        super().do_GET()
     def do_POST(self):
-        if not self.valid() or self.path!='/strategy' or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('X-Pulse')!='1':return self.send_error(403)
+        if not self.valid() or self.path not in ('/login','/logout','/strategy','/watchlist') or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('X-Pulse')!='1':return self.send_error(403)
         try:
             n=int(self.headers['Content-Length'])
             if not 0<n<4096:raise ValueError()
             d=json.loads(self.rfile.read(n))
+            if not isinstance(d,dict):return self.reply(400)
+            if self.path=='/login':
+                if not owner.account.exists():return self.reply(503)
+                try:token=owner.login(d['name'],d['password'])
+                except TimeoutError:return self.reply(429)
+                if not token:return self.reply(401)
+                return self.reply(204,cookie=token)
+            if not owner.session(self.headers.get('Cookie',''),self.path=='/logout'):return self.reply(401)
+            if self.path=='/logout':return self.reply(204,cookie='')
             with guard:
+                if self.path=='/watchlist':
+                    lists=portfolio.change_list(state.get('lists',portfolio.DEFAULT),d)
+                    commit(lists=lists,revision=state.get('revision',0)+1)
+                    return self.reply(204)
                 if d.get('action')=='halt':
                     commit('Halt requested',enabled=False)
                 else:
@@ -68,9 +101,15 @@ class Web(Handler):
                     live=d['mode']=='live'
                     today=str(datetime.now(ist).date())
                     if live and (not armed() or state.get('used')==today or not x['symbol'].startswith('NSE:')):raise ValueError()
-                    commit('Started '+('LIVE ' if live else 'paper ')+x['symbol'],config=x,public=d["mode"]=="public",fill=None,indicator=None,exitPending=False,live=live,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
+                    commit('Started '+('LIVE ' if live else 'paper ')+x['symbol'],config=x,public=d["mode"]=="public",fill=None,entryInfo=None,indicator=None,exitPending=False,live=live,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
         except (KeyError,TypeError,ValueError,OverflowError):return self.send_error(400)
         self.send_response(204);self.end_headers()
+
+def finish(s,now,p,q,reason):
+    row=portfolio.closed_trade(s,now,p,q,reason)
+    message=f"Paper sell {p} ({reason}) P&L {row['gross']}" if p else 'Expired. No verified exit price.'
+    commit(message,phase='Closed',enabled=False,journal=([row]+state.get('journal',[]))[:500],
+           revision=state.get('revision',0)+1)
 
 async def tick(call,now):
     with guard:
@@ -101,16 +140,16 @@ async def tick(call,now):
             if rules and vote!=1:return
             if halt or not p or not x['entry']<=p<=x['limit']:return
             if not live:
-                commit('Paper buy '+str(p),phase='Open',fill=p);return
+                commit('Paper buy '+str(p),phase='Open',fill=p,entryInfo=portfolio.record(now,p,q,rules));return
             if not armed():return
             commit('Submitting cover order',phase='Submitting',used=s['day'])
         elif not live:
             if public and expired:
-                commit('Paper session expired without a confirmed exit price. P&L unavailable.',phase='Closed',enabled=False)
+                finish(s,now,None,q,'expired')
                 return
             if p and (halt or p<=x['stop'] or p>=x['target'] or vote==-1):
-                reason='halt/time' if halt else 'stop' if p<=x['stop'] else 'target' if p>=x['target'] else 'indicator'
-                commit('Paper sell '+str(p)+' ('+reason+')'+' P&L '+str(round((p-s['fill'])*x['quantity'],2)),phase='Closed',enabled=False)
+                reason='manual' if not state['enabled'] else 'time' if halt else 'stop' if p<=x['stop'] else 'target' if p>=x['target'] else 'indicator'
+                finish(s,now,p,q,reason)
             return
         else:
             parent=next((o for o in q['orders'] if o['tag']==tag and o['transaction_type']=='BUY'),None)

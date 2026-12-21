@@ -13,7 +13,7 @@ def snapshot(slope=1, count=45, volume=100):
         bars.append([(start+timedelta(minutes=i)).strftime('%H:%M'),p,p+1,p-1,p,volume])
     return dict(stamp=(start+timedelta(minutes=count)).timestamp(),minutes=bars)
 
-up=evaluate(snapshot())
+up=evaluate(snapshot(2))
 down=evaluate(snapshot(-1))
 assert agreement(up,RULES)==1 and agreement(down,RULES)==-1
 assert up['values']['rsi']==100 and down['values']['rsi']==0
@@ -21,7 +21,7 @@ flat=evaluate(snapshot(0))
 assert flat['atr']==2 and flat['values']['rsi']==50 and not any(flat['votes'].values())
 assert 'macd' not in evaluate(snapshot(count=33))['votes']
 assert 'vwap' not in evaluate(snapshot(volume=0))['votes']
-q=snapshot()
+q=snapshot(2)
 q['minutes'].append(['10:00',1,1,1,1,500000])
 assert evaluate(q)==up
 q['minutes'].pop(-2)

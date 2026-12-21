@@ -2,7 +2,7 @@
 
 Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
 
-**[v0.2.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.2.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Release history](CHANGELOG.md)
+**[v0.3.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.3.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Release history](CHANGELOG.md)
 
 ## What you can do
 
@@ -44,13 +44,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.2.0.tar.gz user@VM_IP:
+    scp pulse-0.3.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.2.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.3.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -67,7 +67,7 @@ From Windows keep this tunnel open and browse http://127.0.0.1:8771. Closing SSH
 
 Use local port 8771 for the SSH tunnel. On the Windows host, create mobile.local.json alongside mobile_charts.py. Replace these documentation addresses with your actual LAN address and subnet.
 
-    {"host":"192.0.2.10","subnet":"192.0.2.0/24"}
+    {"host":"192.0.2.10","subnet":"192.0.3.0/24"}
 
 Run python mobile_charts.py. Allow TCP port 8780 only for that local address, program and trusted subnet. Browse http://192.0.2.10:8780 on the phone using the actual host address. All devices on that subnet can read public charts over HTTP. Keep the private desk behind SSH. Without a configuration file the relay binds only to loopback.
 
@@ -76,13 +76,14 @@ Run python mobile_charts.py. Allow TCP port 8780 only for that local address, pr
 Use Git and Python 3.12. Create a virtual environment and install requirements.txt. Run these tests without broker credentials.
 
     python test_server.py
+    python test_portal.py
     python test_market.py
     python test_indicators.py
     python test_mobile.py
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. The optional Windows Edge tests need a snapshot or the existing tunnel on 8771.
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.2.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.3.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 
@@ -94,6 +95,25 @@ Use a Kite Connect application with quotes and order permissions and a redirect 
     sudo systemctl restart pulse
 
 This verifies the user ID, saves the token in /etc/pulse.env and clears live arming. The API secret is not saved. Repeat after session expiry, normally 06:00 IST the next day. Avoid restarting with open positions. Use sudo journalctl -u pulse for service diagnostics. Persistent state is /var/lib/pulse/pulse.json. Never restore an old snapshot or run two copies against the same account.
+
+## Owner login and watchlists
+
+The Ubuntu installer asks you to create a portal username (default pulse) and a separate 15–128 character passphrase. Use the private desk through SSH. The public mobile charts still show public data only. Sessions last eight hours at most and end on service restart. Signing out does not stop a strategy.
+
+For local development run python owner.py before starting the service. The Ubuntu owner record lives in /var/lib/pulse/owner.json and contains a salted password hash. To reset it, first ensure trading is idle and disarmed. Run these commands from the VM and choose a new passphrase at the hidden prompt.
+
+    sudo -u pulse env STATE_DIRECTORY=/var/lib/pulse /opt/pulse/env/bin/python /opt/pulse/owner.py
+    sudo systemctl restart pulse
+
+Create up to eight watchlists with 20 distinct symbols each. Choose an exchange, enter the ticker and select **Save selected stock**. Select a tile to open that stock. Lists and the latest 500 completed paper trades persist in the VM state file and are excluded from source control.
+
+## Entry and exit analysis
+
+**Compare strategies** replays the selected stock's available completed one-minute bars. It compares Breakout + trend, Trend + RSI and MACD + VWAP. Breakout + trend requires a close above the preceding 20 highs, EMA 9 above EMA 21 and a close above session VWAP. A close below the preceding 10 lows or a bearish EMA trend gives an exit vote. This is a custom simulation preset, with no established performance advantage.
+
+Each replay uses one share, the next available open after a qualifying signal, a 1.5 ATR stop and a 2R target. A gap through the stop uses the opening price. If both levels occur in the same candle and the open is between them, the stop takes precedence. Open positions are excluded. Replays bypass the paper ticket's entry band and may use delayed data. One session cannot establish expected returns.
+
+The journal records new simulated fills only. Expand a trade to see its entry and exit conditions, timestamps, duration, planned stop and target, gross return, profit or loss and risk multiple. R equals initial risk measured from the actual simulated entry to the stop times quantity. Unpriced exits do not count toward performance metrics. Fees, slippage and liquidity are excluded. No trades are placed by watchlists or replay.
 
 ## Strategy panel
 
