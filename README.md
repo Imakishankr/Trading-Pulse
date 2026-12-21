@@ -1,6 +1,42 @@
-# Pulse for Ubuntu Server 24.04 LTS
+# Trading Pulse
 
-This is a single-user prototype. The private local MCP process uses Kite Connect. It does not use the hosted Kite MCP. The charts and public paper mode use Yahoo Finance. Quotes may be delayed, especially on BSE. Their EMA and MACD backtest never submits orders.
+Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
+
+**[v0.1.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.1.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Release history](CHANGELOG.md)
+
+## What you can do
+
+| Screen | What it shows | Where to open it |
+| --- | --- | --- |
+| Strategy desk | Entry band, share quantity, stop, target, position and event history | [Desktop](http://127.0.0.1:8771/) through the SSH tunnel |
+| Market charts | NSE and BSE prices with separate timestamps, volume, candles, EMA, RSI and MACD | [Desktop charts](http://127.0.0.1:8771/charts) or the read-only mobile relay |
+| Daily backtest | Historical simulated trades, profit and loss, and win rate using daily signals | Below the chart |
+
+**Start in public paper mode.** No broker login is needed. Public prices come from Yahoo Finance and can be delayed. If a quote is cached or more than 30 seconds old, the public strategy pauses simulated fills. The daily backtest never sends orders.
+
+Live trading is locked by default. We tested the Kite Connect order path with simulated broker responses only. See [the operating limits](#live-mode) before considering any broker connection.
+
+## How the pieces fit together
+
+1. The Ubuntu service runs the strategy loop and serves the private dashboard on the VM's loopback port 8770. Its state survives a service restart.
+2. The Windows host forwards local port 8771 to the VM over SSH. The desktop browser uses this tunnel.
+3. The mobile relay on Windows serves only public charts, scripts and price requests on port 8780. Closing the tunnel interrupts mobile access. The Ubuntu service continues running.
+4. The optional private Model Context Protocol (MCP) bridge connects the strategy service to Kite Connect. Public paper mode skips broker calls.
+
+| If you want to change… | Start with |
+| --- | --- |
+| Price sources, candle history or freshness checks | [market.py](market.py) and [app.py](app.py) |
+| Charts and quote display | [index.html](index.html) and [prices.js](prices.js) |
+| Strategy form, execution rules or saved state | [desk.html](desk.html) and [server.py](server.py) |
+| Broker login and order handling | [login.py](login.py) and [bridge.py](bridge.py) |
+| Mobile access restrictions | [mobile_charts.py](mobile_charts.py) |
+| Installation, upgrades or release archives | [install.sh](install.sh), [upgrade.sh](upgrade.sh) and [release.py](release.py) |
+
+## Where to start
+
+- **First installation** — Follow [VMware deployment](#vmware-deployment), then [practice with a paper strategy](#practice-first).
+- **Phone access** — Follow [read-only mobile access](#read-only-mobile-access).
+- **Development** — Run the [tests and package build](#development-and-packaging). Record each working day's results in the [project journal](docs/journal/README.md). Use the [changelog](CHANGELOG.md) for shipped versions.
 
 ## VMware deployment
 
@@ -23,9 +59,9 @@ Inside Ubuntu run
 
 On first installation the installer generates snapshot.js from public data. If quotes are unavailable, retry before starting the service. The installer installs Python venv, downloads dependencies and starts a systemd service at boot. Run only on a trusted, single-user VM. The dashboard relies on localhost and SSH for access. Other accounts on that VM can also access it.
 
-From Windows keep this tunnel open and browse http://127.0.0.1:8770 in your browser. If the Windows preview is running, use 8771 for the first port after -L and open http://127.0.0.1:8771. Closing SSH leaves the server running.
+From Windows keep this tunnel open and browse http://127.0.0.1:8771. Closing SSH leaves the server running.
 
-    ssh -N -L 8770:127.0.0.1:8770 user@VM_IP
+    ssh -N -L 8771:127.0.0.1:8770 user@VM_IP
 
 ## Read-only mobile access
 
