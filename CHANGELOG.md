@@ -1,5 +1,9 @@
 # Pulse release history
 
+## 0.5.1 — 22 December 2026
+
+- Show scanner coverage, warm-up progress, reasons for empty rankings and a clear filters action. Refresh watchlist destinations after list changes.
+
 ## 0.5.0 — 22 December 2026
 
 - Added a private NIFTY 50 scanner with completed 1m and 5m indicators, range and volume filters, rankings, watchlist actions and paper review.

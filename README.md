@@ -2,7 +2,7 @@
 
 Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
 
-**[v0.5.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.5.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Release history](CHANGELOG.md)
+**[v0.5.1 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.5.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Release history](CHANGELOG.md)
 
 ## What you can do
 
@@ -51,13 +51,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.5.0.tar.gz user@VM_IP:
+    scp pulse-0.5.1.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.5.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.5.1.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -97,7 +97,7 @@ Run python mobile_charts.py. Allow TCP port 8780 only for that local address, pr
 
 Sign in on the desktop and open **Stock scanner**. Search for a symbol or select a filter. Expand a result for individual votes and candle times. **+ Watchlist** saves to the list selected in Watchlists. **Paper review** opens a fresh Trend + RSI review for a ranked bullish stock. Review the levels before applying a plan and starting a paper strategy.
 
-Delayed or incomplete data can leave rankings empty. Read the [method and limitations](docs/journal/day-03.md) before interpreting a score. The shared Wi-Fi dashboard continues to show public market data only.
+The scanner shows quote coverage and warm-up progress. Rankings require 34 complete five-minute candles, available from 12:05 IST at the earliest. Read the [method and limitations](docs/journal/day-03.md) before interpreting a score. The shared Wi-Fi dashboard continues to show public market data only.
 
 ## Development and packaging
 
@@ -113,7 +113,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.5.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.5.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

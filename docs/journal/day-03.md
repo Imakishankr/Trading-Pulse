@@ -27,3 +27,7 @@ An earlier upgrade exited without a useful message. The script now identifies th
 The actual blocker was an enabled paper entry waiting for a fill. With owner approval, the installer wrapper rechecked the unfilled paper state, backed it up, disabled that entry and ran the guarded upgrade. The service moved from 0.4.0 to 0.5.0 and is active and enabled. The installed scanner and dashboard files matched the tested archive.
 
 The staged Ubuntu batch returned 50 recent public quotes before 12:05 IST. No stock had the full 5m history yet. Ranking behavior was verified with synthetic candles. GitHub Actions passed for the feature branch, main and release tag. The desktop and shared dashboard returned HTTP 200. Anonymous scanner requests returned 401 on the desk and 404 on the relay.
+
+## Scanner follow-up · v0.5.1
+
+At 11:55 IST all 50 quotes were recent but none had enough completed candles. Added a warm-up explanation, quote counts and a reset for empty filters. The ranking rules remain unchanged.

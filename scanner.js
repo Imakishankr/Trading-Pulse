@@ -2,6 +2,23 @@
 ;(()=>{
  const node=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
  const opened=new Set()
+ const feedback=node('p','','muted')
+ el('scanCount').parentElement.after(feedback)
+ const minuteIST=t=>Math.floor((t+19800)/60)%1440
+ function explain(){
+  const recent=rows.filter(r=>r.recent)
+  const missing=rows.filter(r=>!r.stamp).length
+  const summary=recent.length+' recent · '+(rows.length-recent.length-missing)+' delayed or cached · '+missing+' unavailable'
+  if(!rows.length)return 'Waiting for public quotes…'
+  if(!recent.length)return summary+'. Rankings need quotes within 30 seconds during market hours.'
+  const ready=recent.filter(r=>r.ready)
+  if(!ready.length&&minuteIST(received)<725){
+   const count=Math.max(0,Math.floor((minuteIST(received)-555)/5))
+   return summary+'. Warming up · '+count+' of 34 five-minute intervals elapsed. Rankings start at 12:05 IST at the earliest. Range and volume filters work earlier.'
+  }
+  if(!ready.length)return summary+'. Waiting for 34 consecutive candles on both timeframes and valid volume.'
+  return summary+' · '+ready.length+' ready'+(ready.some(r=>r.score)?'':'. No recent stocks agree across both timeframes.')
+ }
  let rows=[],busy=false,next,received=0
  const active=()=>location.hash==='#scanner'&&!document.hidden
  const date=t=>new Date(t*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
@@ -22,7 +39,7 @@
   box.append(head)
   if(r.stamp){
    const recent=r.recent&&r.stamp+30>=received
-   head.append(node('b',(recent&&r.score?r.score+'/8 · ':'')+trend(r),recent&&r.direction?(r.direction>0?'up':'down'):'muted'))
+   head.append(node('b',(recent&&r.score?r.score+'/8 · ':'')+(r.recent&&!r.ready&&minuteIST(received)<725?'Warming up':trend(r)),recent&&r.direction?(r.direction>0?'up':'down'):'muted'))
    box.append(node('small',(recent?'Recent':r.cached?'Cached':'Delayed / closed')+' · '+date(r.stamp)+' IST','muted'))
    const detail=node('details')
    detail.open=opened.has(r.symbol)
@@ -60,7 +77,15 @@
    filter==='All stocks'||filter===trend(r)||filter===r.event||
    (filter==='Volume ≥ 2×'&&r.unusual)||(filter==='Ranked'&&r.score)))
   el('scanCount').textContent=matches.length+' shown · '+rows.filter(r=>r.score).length+' ranked'
-  el('scanRows').replaceChildren(...matches.map(card))
+  feedback.textContent=explain()
+  const cards=matches.map(card)
+  if(!cards.length&&rows.length){
+   const reset=node('button','Clear filters','subtle')
+   reset.onclick=()=>{el('scanFilter').selectedIndex=0;el('scanSearch').value='';draw()}
+   const empty=node('section','No matching stocks. ','card')
+   empty.append(reset);cards.push(empty)
+  }
+  el('scanRows').replaceChildren(...cards)
  }
  let loaded=0,lastData
  async function poll(){
@@ -75,7 +100,8 @@
    const key=JSON.stringify(data.rows)
    rows=data.rows;received=data.now;loaded=performance.now()
    el('scanStatus').textContent=(data.busy?'Scanning ':'Checked ')+data.done+'/'+data.total+' · '+date(received)+' IST'
-   if(key!==lastData){draw();lastData=key}
+   const viewKey=key+el('listName').value+Math.floor(received/300)
+   if(viewKey!==lastData){draw();lastData=viewKey}
   }catch{
    lastData=null;rows=[];draw();el('scanStatus').textContent='Scan unavailable · retrying'
   }finally{busy=false;if(active())next=setTimeout(poll,3000)}

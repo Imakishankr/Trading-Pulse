@@ -85,6 +85,18 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         page.select_option('#scanFilter',label='Breakdown')
         assert not page.locator('.scanStock').count()
+        page.get_by_text('Clear filters',exact=True).click(timeout=3000)
+        assert page.locator('.scanStock').count()==1
+        assert page.evaluate("window.fetchBackup=window.fetch;true")
+        page.evaluate('''() => {
+         window.fetch=async()=>({ok:true,json:async()=>({now:22800,total:50,done:1,rows:[
+           {symbol:'INFY',stamp:22800,price:102,frames:[],ready:false,score:0,recent:true}]})})
+         window.dispatchEvent(new Event('hashchange'))
+        }''')
+        page.get_by_text('Warming up',exact=True).wait_for(timeout=3000)
+        assert '12:05 IST' in page.locator('#scanner').inner_text()
+        page.evaluate("window.fetch=window.fetchBackup;window.dispatchEvent(new Event('hashchange'))")
+        page.get_by_text('Paper review',exact=True).wait_for(timeout=3000)
         page.select_option('#scanFilter',label='Ranked')
         page.get_by_text('+ Watchlist',exact=True).click(timeout=3000)
         assert page.evaluate('window.saved.symbol')=='NSE:INFY'
