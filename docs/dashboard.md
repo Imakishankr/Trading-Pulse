@@ -1,6 +1,6 @@
 # Day 2 dashboard guide
 
-Sign in through the [private SSH tunnel](http://127.0.0.1:8771/). The dashboard opens first. Switch themes in the header. The browser stores the theme locally. The phone relay still serves only public charts.
+Sign in through the [private SSH tunnel](http://127.0.0.1:8771/). The dashboard opens first. Switch themes in the header. The browser stores the theme locally. The Wi-Fi relay now shares the market overview and stock charts with phones and PCs. Paper results and service health stay private.
 
 ## Read the market
 

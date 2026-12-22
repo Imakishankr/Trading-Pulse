@@ -1,0 +1,26 @@
+<!doctype html><html lang="en" data-viewer><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Pulse · Market overview</title>
+<link rel="stylesheet" href="/view/app.css">
+<style>
+body{margin:0}#links{flex-direction:column}#links a{gap:8px}#links a svg{display:none}@media(max-width:960px){#links{flex-direction:row}}button{cursor:pointer;font:inherit;border:1px solid var(--line);background:#42e1b0;color:#071e1c;border-radius:9px}
+button.compact,.tools a{padding:10px 13px;font-weight:600;font-size:13px;border-radius:9px}
+.tools,header{display:flex;gap:9px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+header h1,#rail .brand{color:var(--ink)}#links{display:flex}#links a{display:flex}
+.muted{font-size:13px;line-height:1.6}.card{border:1px solid var(--line)}
+#publicFeeds .flex{margin:14px 0;border-bottom:1px solid var(--line);padding-bottom:12px}
+#publicFeeds b{color:var(--ink)}.tools a{background:var(--soft)}.foot{font-size:12px}
+#workspace .bench small{display:block;margin:3px 0 0}
+@media(max-width:650px){#workspace .bench small{margin:0}#workspace .bench{min-height:70px}#workspace .move{min-height:44px}}
+</style>
+<aside id=rail>
+<div class=brand><svg width="33" height="33" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42e1b0"/><path d="M5 20H11L15 9L21 27L25 16H31" fill="none" stroke="#092524" stroke-width="3" stroke-linejoin="round"/></svg>Pulse</div>
+<nav id=links aria-label="Markets"><a class=active href="#overview">Dashboard</a><a href="/charts">Stock charts</a></nav>
+<div class=foot><span id=health>Connecting…</span></div>
+</aside>
+<div id=workspace>
+<header id=top><div><div class=kicker id=localTime>INDIA · IST</div><h1>Market overview</h1></div>
+<div class=tools><small>Read-only</small><button class="compact subtle" id=theme>Light theme</button></div></header>
+<div id=warning role=status hidden></div>
+<!--overview--><section class=card><h2>Quote times</h2><div id=publicFeeds></div><p class=muted>Choose a mover to open its NSE chart. Quotes may arrive at different times.</p><a href="/charts">Browse stock charts →</a></section><!--end-overview-->
+</div>
+<script src="/prices.js"></script><script src="/view/app.js"></script></html>

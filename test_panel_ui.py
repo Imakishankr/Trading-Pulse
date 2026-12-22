@@ -2,7 +2,10 @@
 import tempfile,pathlib
 from playwright.sync_api import sync_playwright
 read=lambda f:pathlib.Path(f).read_text(encoding='utf8')
-html=read('desk.html').replace('<script src="/prices.js"></script>',"""<script>
+template=read('desk.html')
+before,content=template.split('<!--overview-->')
+summary,after=content.split('<!--end-overview-->')
+html=(before+read('overview.html').replace('<!--summary-->',summary)+after).replace('<script src="/prices.js"></script>',"""<script>
 window.onerror=(m,u,l)=>document.title='ERROR '+m+' '+l;
 window.fetch=async path=>({ok:true,json:async()=>path==='/portfolio'?{lists:{Core:['NSE:RELIANCE']},journal:[]}:path==='/state'?{phase:'Idle',events:[],armed:false}:
 {symbol:path.split('/').pop(),price:100,previous:99,stamp:10000,serverTime:10000,day:'2026-12-21',

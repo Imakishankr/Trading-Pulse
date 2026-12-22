@@ -13,8 +13,8 @@ class Charts(BaseHTTPRequestHandler):
     def do_GET(self):
         if IPv4Address(self.client_address[0]) not in self.server.allowed or self.headers.get('Host')!=f'{HOST}:{PORT}':
             return self.send_error(403)
-        path='/charts' if self.path=='/' else self.path
-        if path not in ('/charts','/snapshot.js','/prices.js') and not re.fullmatch(r'/(market|quote)/[A-Z0-9&-]{1,24}[.](NS|BO)',path):
+        path='/view' if self.path=='/' else self.path
+        if path not in ('/view','/view/data','/view/app.js','/view/app.css','/charts','/snapshot.js','/prices.js') and not re.fullmatch(r'/(market|quote)/[A-Z0-9&-]{1,24}[.](NS|BO)',path):
             return self.send_error(404)
         c=HTTPConnection('127.0.0.1',8771,timeout=17)
         try:

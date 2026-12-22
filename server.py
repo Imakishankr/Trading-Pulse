@@ -37,6 +37,13 @@ def validate(d):
 
 def armed():
     return os.environ.get('ARM_DATE')==str(datetime.now(ist).date())
+def page(public=False):
+    market=(root/'overview.html').read_text(encoding='utf8')
+    template=(root/('viewer.html' if public else 'desk.html')).read_text(encoding='utf8')
+    before,content=template.split('<!--overview-->')
+    summary,after=content.split('<!--end-overview-->')
+    return (before+market.replace('<!--summary-->',summary)+after).encode()
+
 class Web(Handler):
     def valid(self):
         return self.headers.get('Host') in ('127.0.0.1:8770','localhost:8770','127.0.0.1:8771')
@@ -53,10 +60,21 @@ class Web(Handler):
         self.wfile.write(body)
     def do_GET(self):
         if not self.valid():return self.send_error(403)
+        if self.path=='/view':
+            return self.reply(200,page(True),'text/html')
+        if self.path=='/view/data':
+            snap=dashboard.overview()
+            fields=('indices','sectors','total','advancing','declining','unchanged','gainers','losers',
+                    'symbols','failures','loaded','loading','finished','now','schedule')
+            return self.reply(200,json.dumps({k:snap[k] for k in fields},allow_nan=False).encode())
+        if self.path in ('/view/app.js','/view/app.css'):
+            css=self.path.endswith('.css')
+            return self.reply(200,(root/('dashboard.css' if css else 'dashboard.js')).read_bytes(),
+                              'text/css' if css else 'text/javascript')
         if self.path in ('/','/state','/portfolio','/portal.js','/overview','/dashboard.js','/dashboard.css') or self.path.startswith('/replay/'):
             signed=owner.session(self.headers.get('Cookie',''))
             if self.path=='/':
-                return self.reply(200,(root/('desk.html' if signed else 'signin.html')).read_bytes(),'text/html')
+                return self.reply(200,page() if signed else (root/'signin.html').read_bytes(),'text/html')
             if not signed:return self.reply(401)
             if self.path=='/overview':
                 return self.reply(200,json.dumps(dashboard.overview(),allow_nan=False).encode())

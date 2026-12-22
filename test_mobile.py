@@ -18,6 +18,10 @@ with ThreadingHTTPServer(('127.0.0.1',0),Charts) as s:
         r.read()
         c.close()
     check('/',200)
+    assert upstream.request.call_args.args==('GET','/view')
+    for path in ('/view','/view/data','/view/app.css','/view/app.js','/charts'):check(path,200)
+    check('/view/../state',404)
+    check('/view/data',501,'POST')
     check('/market/TCS.BO',200)
     check('/state',404)
     check('/overview',404)
@@ -30,6 +34,6 @@ with ThreadingHTTPServer(('127.0.0.1',0),Charts) as s:
     s.allowed=set()
     check('/',403)
     s.shutdown()
-    assert upstream.request.call_count==2
+    assert upstream.request.call_count==7
     relay.stop()
     print('PASS')

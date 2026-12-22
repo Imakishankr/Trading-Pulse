@@ -2,7 +2,7 @@
 
 Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
 
-**[v0.4.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.4.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Release history](CHANGELOG.md)
+**[v0.4.1 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.4.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Release history](CHANGELOG.md)
 
 ## What you can do
 
@@ -24,7 +24,7 @@ See [Dashboard guide and test plan](docs/dashboard.md) for quote timing, P&L def
 
 1. The Ubuntu service runs the strategy loop and serves the private dashboard on the VM's loopback port 8770. Its state survives a service restart.
 2. The Windows host forwards local port 8771 to the VM over SSH. The desktop browser uses this tunnel.
-3. The mobile relay on Windows serves only public charts, scripts and price requests on port 8780. Closing the tunnel interrupts mobile access. The Ubuntu service continues running.
+3. The mobile relay on Windows serves only the public overview, charts, scripts and price requests on port 8780. Closing the tunnel interrupts mobile access. The Ubuntu service continues running.
 4. The optional private Model Context Protocol (MCP) bridge connects the strategy service to Kite Connect. Public paper mode skips broker calls.
 
 | If you want to change… | Start with |
@@ -50,13 +50,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.4.0.tar.gz user@VM_IP:
+    scp pulse-0.4.1.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.4.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.4.1.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -68,6 +68,21 @@ On first installation the installer generates snapshot.js from public data. If q
 From Windows keep this tunnel open and browse http://127.0.0.1:8771. Closing SSH leaves the server running.
 
     ssh -N -L 8771:127.0.0.1:8770 user@VM_IP
+
+## Shared viewing on Wi-Fi and PC
+
+Use the same Windows LAN URL on a phone, tablet or PC connected to the allowed subnet. The examples below use a documentation address. Replace it with the Windows host address from mobile.local.json. Bookmark the root for the overview or /charts for direct chart access.
+
+| Address | Access |
+| --- | --- |
+| http://192.0.2.10:8780/ | Read-only dashboard with benchmark charts, sector map, breadth, movers and quote timestamps |
+| http://192.0.2.10:8780/charts | Read-only stock charts and indicator previews |
+| http://127.0.0.1:8771/view | Same public view over the PC tunnel |
+| http://127.0.0.1:8771/ | Owner login on the host PC for paper trading, saved lists, journal and service health |
+
+The desktop and shared dashboards use one VM snapshot. Select a mover on the shared dashboard to open its NSE chart. Use Market overview to return. The theme is remembered per browser. The Wi-Fi view uses HTTP and has no login. Anyone on the allowed network can view public prices. Never send credentials through port 8780 or forward it to the internet.
+
+For an upgrade, update the VM package and the Windows checkout together, then restart the Windows relay once. Keep the tunnel running. Verify the Wi-Fi homepage shows Market overview and confirm /state and /portfolio return 404.
 
 ## Read-only mobile access
 
@@ -90,7 +105,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.4.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.4.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

@@ -1,0 +1,17 @@
+<div id=overview>
+<div class=flex><div id=session>Checking schedule…</div><div class=tools><span class=muted id=feed>Loading quotes…</span><button id=reload class="subtle compact">Refresh</button></div></div>
+<div id=benchmarks class=three></div>
+<div class=split>
+<section class=card><div class=flex><h2 id=plotTitle>Index performance</h2><div class=tools><button id=focus class=compact>Focus</button><button id=compareIndex class="compact subtle">Compare %</button></div></div>
+<div class=tools id=zoom><button data-min="30">30m</button><button data-min="60">1h</button><button data-min="0" class=chosen>Session</button><span class=muted id=chartDate></span></div>
+<div id=plot></div><div class=muted id=cursor>Move across the chart to inspect prices.</div></section>
+<section class=card><div class=flex><h2>Sector map</h2><small>NSE · 1D</small></div><div id=sectors></div><div class=muted>Change from previous close. Select a sector to see its quote time.</div><div id=sectorInfo></div></section>
+</div>
+<div class=split>
+<section class=card><div class=flex><h2>Market breadth</h2><small id=coverage></small></div><div id=breadth></div>
+<div class=movers><div><h3>Top gainers</h3><div id=winners></div></div><div><h3>Top losers</h3><div id=losers></div></div></div>
+<details><summary class=muted>Tracked NSE sample · 20 stocks</summary><p id=sample></p></details></section>
+<!--summary-->
+</div>
+<p class=muted>Yahoo Finance · Public quotes may be delayed. The countdown follows regular weekday hours only. The schedule does not account for holidays or special sessions. All times IST.</p>
+</div>

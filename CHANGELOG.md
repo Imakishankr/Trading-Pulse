@@ -1,5 +1,10 @@
 # Pulse release history
 
+## 0.4.1 — 22 December 2026
+
+- Shared the responsive market overview on port 8780 for PCs, tablets and phones. The VM supplies both views from the same market cache.
+- Added stock chart links from public movers. Kept account, watchlist, journal and order routes off the relay.
+
 ## 0.4.0 — 22 December 2026
 
 - Added the authenticated desktop overview, navigation, saved light/dark preference and system health.

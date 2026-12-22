@@ -26,6 +26,7 @@ jobs:
           python -m pip install playwright
           python -m playwright install --with-deps chromium --only-shell
           python test_panel_ui.py
+          python test_viewer.py
       - uses: actions/upload-artifact@v4
         with:
           name: pulse-package

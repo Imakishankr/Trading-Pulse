@@ -26,6 +26,12 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         c.close()
         return b
     assert b'Sign in' in call('/')
+    viewer=call('/view')
+    assert b'benchmarks' in viewer and b'Paper account' not in viewer and b'ticketBox' not in viewer
+    with patch('dashboard.last_start',int(time.time())):
+        public=json.loads(call('/view/data'))
+        assert 'indices' in public and not {'paper','journal','lists','version','uptime','armed','events'} & public.keys()
+    assert b'benchmarks' in call('/view/app.js') and b'#rail' in call('/view/app.css')
     for url in ('/overview','/dashboard.js','/dashboard.css','/portfolio','/state','/portal.js','/replay/ABC.NS'):call(url,401)
     for url in ('/watchlist','/strategy'):call(url,401,{})
     call('/login',503,{})
