@@ -27,6 +27,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),Charts) as s:
     check('/overview',404)
     check('/dashboard.js',404)
     check('/portfolio',404)
+    check('/scanner',404)
+    check('/scanner.js',404)
     check('/login',501,'POST')
     check('/portal.js',404)
     check('/strategy',501,'POST')

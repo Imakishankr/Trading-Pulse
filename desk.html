@@ -22,7 +22,7 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <aside id=rail>
 <div class=brand><svg width="33" height="33" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42e1b0"/><path d="M5 20H11L15 9L21 27L25 16H31" fill="none" stroke="#092524" stroke-width="3" stroke-linejoin="round"/></svg>Pulse</div>
 <nav id=links aria-label="Workspace">
-<a href="#overview">Dashboard</a><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Trade ticket</a><a href="#journal">Trade journal</a><a href="/charts" target="_blank" rel=noopener>Stock charts ↗</a><a href="#system">System health</a>
+<a href="#overview">Dashboard</a><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Trade ticket</a><a href="#journal">Trade journal</a><a href="/charts" target="_blank" rel=noopener>Stock charts ↗</a><a href="#system">System health</a><a href="#scanner">Stock scanner</a>
 </nav>
 <div class=foot><a href="#system" id=health>Connecting…</a><small id=build>Trading Pulse</small></div>
 </aside>
@@ -32,6 +32,18 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <div id=warning role=status hidden></div>
 <!--overview--><section class=card><div class=flex><h2>Paper account</h2><a href="#journal">Journal ↗</a></div><div class=metrics id=paper></div><div class=muted id=paperNote></div><a id=positionLink href="#ticketBox">View trade ticket →</a></section><!--end-overview--><div id=system hidden><section class=card><h2>Service monitor</h2><div id=engine class=muted></div><div class=metrics id=vitals></div><p class=muted>Checks the private HTTP service every four seconds. A successful response does not confirm broker connectivity. Signing out leaves running strategies active.</p></section>
 <section class=card><h2>Index feed status</h2><div id=feeds></div></section></div>
+<div id=scanner hidden>
+<section class=card>
+<div class=flex><h2>NIFTY 50 · NSE</h2><span id=scanStatus class=muted>Loading…</span></div>
+<p>Ranked by matching votes across 1m and 5m candles. Public quotes may lag. Only recent, aligned stocks receive a score.</p>
+<div class=scanTools><input type=search id=scanSearch placeholder="Find a symbol" aria-label="Find a symbol">
+<select id=scanFilter aria-label="Filter scanner"><option>All stocks</option><option>Bullish</option><option>Bearish</option><option>Breakout</option><option>Breakdown</option><option>Volume ≥ 2×</option><option>Ranked</option></select>
+<span id=scanCount class=muted></span></div>
+<details><summary>How to read the scan</summary>
+<p>EMA 9/21, RSI 14, MACD histogram and VWAP each vote up, down or neutral. Each timeframe needs a net two votes in the same direction, with at least 34 consecutive candles. The score counts supporting votes out of eight. It is not a probability.</p>
+<p>Breakouts and breakdowns compare the last completed minute close with the previous 20 highs and lows. Volume compares with the same 20-minute average. Times are IST. Paper review opens the separate 1m Trend + RSI strategy. No orders are sent.</p></details>
+<div id=scanMsg role=status></div></section>
+<div id=scanRows></div></div>
 <div id=desk>
 <section class=slab id=watch><div class=tools><h2>Watchlists</h2><select aria-label="Watchlist" id=listName></select>
 <button class="compact subtle" id=newList>New list</button><button class="compact subtle" id=deleteList>Delete list</button></div>
@@ -155,4 +167,5 @@ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()}
 </script>
 <script src="/portal.js"></script>
 <script src="/dashboard.js"></script>
+<script src="/scanner.js"></script>
 <script>refresh()</script>

@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         public=json.loads(call('/view/data'))
         assert 'indices' in public and not {'paper','journal','lists','version','uptime','armed','events'} & public.keys()
     assert b'benchmarks' in call('/view/app.js') and b'#rail' in call('/view/app.css')
-    for url in ('/overview','/dashboard.js','/dashboard.css','/portfolio','/state','/portal.js','/replay/ABC.NS'):call(url,401)
+    for url in ('/scanner','/scanner.js','/overview','/dashboard.js','/dashboard.css','/portfolio','/state','/portal.js','/replay/ABC.NS'):call(url,401)
     for url in ('/watchlist','/strategy'):call(url,401,{})
     call('/login',503,{})
     creds=dict(name='tester',password=secrets.token_urlsafe(22))

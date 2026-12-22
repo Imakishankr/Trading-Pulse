@@ -95,8 +95,10 @@
    await request('/watchlist',{action,name,symbol})
    el('watchMsg').textContent=''
    await load(name)
+   return true
   }catch{el('watchMsg').textContent='Check the ticker or list name. Up to 8 lists and 20 unique stocks per list.'}
  }
+ window.saveScanStock=(name,symbol)=>modify('add',name,'NSE:'+symbol)
  el('listName').onchange=scan
  el('filter').onchange=paintJournal
  el('newList').onclick=()=>{

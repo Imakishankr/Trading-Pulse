@@ -1,0 +1,23 @@
+# Day 3 · Stock scanner
+
+22 December 2026 · [v0.5.0](https://github.com/Imakishankr/Trading-Pulse/tree/v0.5.0) · [Journal](README.md)
+
+## Universe and refresh
+
+The private desktop scans NSE tickers from the [NIFTY 50 constituent file](https://archives.nseindia.com/content/indices/ind_nifty50list.csv) downloaded on 22 December 2026. Review the list in scanner.py after index changes. BSE listings remain available on the trading desk.
+
+Opening the tab requests a shared batch of public Yahoo Finance snapshots with three workers. While visible, the browser checks progress every three seconds. The next batch can start 30 seconds after completion. Existing rows remain visible until replaced. Missing or delayed feeds can leave no ranked results. Session checks use weekdays and regular IST hours without a holiday calendar.
+
+## Reading a result
+
+- A completed 1m close above the preceding 20 highs marks a breakout. A close below the preceding 20 lows marks a breakdown. A volume ratio of at least 2 against those 20 bars is flagged separately.
+- The 5m series combines complete five-minute groups. The latest 34 bars on each timeframe must be consecutive. The earliest alignment is 12:05 IST. EMA 9 versus 21, RSI 14 above 55 or below 45, MACD 12/26/9 histogram and price versus session VWAP each contribute +1, 0 or −1.
+- Both timeframes must reach +2 or higher, or both must reach −2 or lower. The score counts the matching votes out of eight. Equal scores sort alphabetically. Only quotes within 30 seconds during regular hours qualify. Cached fallback data is excluded. Scores have no calibrated win probability.
+- Expand a result for individual values and candle start times. Historical labels remain available on delayed rows. A bearish reading offers no short order.
+- Choose a list in Watchlists before saving a result. Paper review selects a ranked bullish stock and opens the existing 1m Trend + RSI panel in public paper mode. The ticket does not enforce the scanner’s 5m votes. Applying levels and starting a strategy remain separate decisions.
+
+## Verification and installation
+
+Local tests cover rising and falling prices, incomplete candles, quote failures, staleness, zero volume, restricted routes and paper review at four widths. Run the tests in the [README](../../README.md). The package includes scanner.py and scanner.js. VM installation is a separate step. Confirm VERSION and the active service after running upgrade.sh.
+
+An earlier upgrade exited without a useful message. The script now identifies the failing line and accepts a disabled Waiting paper strategy with no fill, pending exit or parent order. Enabled, armed and open states still block installation.

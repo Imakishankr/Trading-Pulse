@@ -13,6 +13,7 @@ analysis:{current:true,closed:'09:59',count:45,values:{ema:[100,99],rsi:58,macd:
 </script><script>"""+read('prices.js')+'\n'+read('panel.js')+'</script>')
 html=html.replace('<script src="/portal.js"></script>','<script>'+read('portal.js')+'</script>')
 html=html.replace('<link rel="stylesheet" href="/dashboard.css">','<style>'+read('dashboard.css')+'</style>')
+html=html.replace('<script src="/scanner.js"></script>', '<script>'+read('scanner.js')+'</script>')
 fixture="""<script>
 const orig=window.fetch
 const row={name:'Index',price:103,previous:100,pct:3,stamp:10000,points:[[9500,101],[9600,99],[10000,103]]}
@@ -70,6 +71,27 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.goto(file.as_uri())
         page.wait_for_timeout(800)
         assert page.title()=='PASS panel' and not errors,(width,page.title(),errors)
+        page.evaluate("""()=>{
+         const old=window.fetch
+         window.fetch=async(p,options)=>{
+          if(p==='/scanner')return {ok:true,json:async()=>({now:10000,total:50,done:1,rows:[
+           {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,recent:true,event:'Breakout'}]})}
+          if(p==='/watchlist')window.saved=JSON.parse(options.body)
+          return old(p,options)
+         }
+         location.hash='scanner'
+        }""")
+        page.wait_for_selector('.scanStock',timeout=3000)
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.select_option('#scanFilter',label='Breakdown')
+        assert not page.locator('.scanStock').count()
+        page.select_option('#scanFilter',label='Ranked')
+        page.get_by_text('+ Watchlist',exact=True).click(timeout=3000)
+        assert page.evaluate('window.saved.symbol')=='NSE:INFY'
+        page.get_by_text('Paper review',exact=True).click(timeout=3000)
+        page.wait_for_selector('#strategyPanel',timeout=3000)
+        assert page.evaluate("ticket.mode.value==='public'&&field.value==='NSE:INFY'&&el('preset').value==='ema,rsi'")
+        assert not errors,errors
         page.close()
     browser.close()
     print('PASS dashboard at 4 widths, chart switch, theme, mover, stop methods, exchange change and paper ticket')

@@ -1,5 +1,10 @@
 # Pulse release history
 
+## 0.5.0 — 22 December 2026
+
+- Added a private NIFTY 50 scanner with completed 1m and 5m indicators, range and volume filters, rankings, watchlist actions and paper review.
+- Added installer diagnostics and support for disabled, unfilled paper strategies in Waiting.
+
 ## 0.4.2 - 22 December 2026
 
 - Added Windows relay support for Ubuntu v0.4.0 while keeping the VM service running. An older VM uses a separate public data cache on Windows.

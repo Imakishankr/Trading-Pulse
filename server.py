@@ -1,5 +1,5 @@
 import asyncio,os,math,secrets,copy
-import owner,portfolio,dashboard
+import owner,portfolio,dashboard,scanner
 from app import *
 from market import paper_quote
 from indicators import RULES, agreement
@@ -71,14 +71,16 @@ class Web(Handler):
             css=self.path.endswith('.css')
             return self.reply(200,(root/('dashboard.css' if css else 'dashboard.js')).read_bytes(),
                               'text/css' if css else 'text/javascript')
-        if self.path in ('/','/state','/portfolio','/portal.js','/overview','/dashboard.js','/dashboard.css') or self.path.startswith('/replay/'):
+        if self.path in ('/','/state','/portfolio','/scanner','/scanner.js','/portal.js','/overview','/dashboard.js','/dashboard.css') or self.path.startswith('/replay/'):
             signed=owner.session(self.headers.get('Cookie',''))
             if self.path=='/':
                 return self.reply(200,page() if signed else (root/'signin.html').read_bytes(),'text/html')
             if not signed:return self.reply(401)
+            if self.path=='/scanner':
+                return self.reply(200,json.dumps(scanner.snapshot(),allow_nan=False).encode())
             if self.path=='/overview':
                 return self.reply(200,json.dumps(dashboard.overview(),allow_nan=False).encode())
-            if self.path in ('/dashboard.css','/dashboard.js'):
+            if self.path in ('/dashboard.css','/dashboard.js','/scanner.js'):
                 return self.reply(200,(root/self.path[1:]).read_bytes(),'text/css' if self.path.endswith('css') else 'text/javascript')
             if self.path=='/portal.js':return self.reply(200,(root/'portal.js').read_bytes(),'text/javascript')
             if self.path.startswith('/replay/'):

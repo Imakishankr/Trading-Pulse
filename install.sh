@@ -6,7 +6,7 @@ apt-get update
 apt-get install -y python3-venv
 id pulse >/dev/null 2>&1 || useradd -r -s /usr/sbin/nologin pulse
 install -d /opt/pulse
-install -m 644 VERSION overview.html viewer.html dashboard.py dashboard.js dashboard.css owner.py portfolio.py portal.js signin.html indicators.py market.py panel.js prices.js login.py app.py bridge.py server.py index.html desk.html snapshot.js requirements.txt /opt/pulse/
+install -m 644 VERSION overview.html viewer.html scanner.py scanner.js dashboard.py dashboard.js dashboard.css owner.py portfolio.py portal.js signin.html indicators.py market.py panel.js prices.js login.py app.py bridge.py server.py index.html desk.html snapshot.js requirements.txt /opt/pulse/
 python3 -m venv /opt/pulse/env
 /opt/pulse/env/bin/pip install -r requirements.txt
 if [ ! -e /etc/pulse.env ]; then

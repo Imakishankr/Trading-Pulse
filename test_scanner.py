@@ -1,0 +1,57 @@
+from datetime import datetime, timedelta
+from unittest.mock import patch
+import scanner as s
+from pathlib import Path
+
+assert len(set(s.SYMBOLS)) == len(s.SYMBOLS) == 50
+start = datetime(2026,12,22,9,15,tzinfo=s.IST)
+now = int((start+timedelta(minutes=175)).timestamp())
+
+
+def quote(sign=1):
+    bars=[]
+    for i in range(176):
+        price=1000+sign*i*i/100
+        bars.append([(start+timedelta(minutes=i)).strftime('%H:%M'),price,price+.1,
+                     price-.1,price,200 if i==174 else 100])
+    bars[-1][4]=10
+    return dict(minutes=bars,stamp=now,price=10)
+
+
+for sign in (1,-1):
+    q=quote(sign)
+    r=s.analyze(q)
+    assert r['direction']==sign and r['strength']==8 and r['unusual']
+    assert r['event']==('Breakout' if sign==1 else 'Breakdown')
+    assert [f['closed'] for f in r['frames']]==['12:09','12:05']
+    q['minutes'].pop(20)
+    assert not s.analyze(q)['ready']
+    q['minutes'].pop(-2)
+    assert not s.analyze(q)['event']
+q=quote()
+for b in q['minutes']:b[5]=0
+assert s.analyze(q)['ratio'] is None and not s.analyze(q)['ready']
+
+
+def fake(symbol):
+    if symbol=='B.NS':raise TimeoutError()
+    return dict(quote(),cached=symbol=='C.NS')
+
+
+with patch.object(s,'SYMBOLS',['A','B','C']),patch.object(s,'public_quote',fake),patch.object(s.time,'time',return_value=now) as clock:
+    s.batch()
+    snap=s.snapshot()
+    assert snap['done']==3 and [r['score'] for r in snap['rows']]==[8,0,0]
+    clock.return_value+=31
+    assert all(not r['score'] for r in s.snapshot()['rows'])
+
+guard=Path('upgrade.sh').read_text().split("<<'PY'")[1].split('\nPY')[0]
+guard=guard[guard.index('cancelled_paper'):]
+for changes,expected in [({},True),({'enabled':True},False),({'armed':True},False),
+                         ({'phase':'Open'},False),({'live':True},False),({'fill':100},False)]:
+    state=dict(phase='Waiting',enabled=False,armed=False,live=False)
+    state.update(changes)
+    try:exec(guard,{'s':state})
+    except SystemExit:assert not expected
+    else:assert expected
+print('PASS scanner, completed candles, ranking, stale and failed quotes, upgrade guard')
