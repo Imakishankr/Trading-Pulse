@@ -6,7 +6,7 @@ Each entry records one working day. It explains what changed, why we made those 
 | --- | --- | --- |
 | [Day 1](day-01.md) | 21 December 2026 | Built the dashboard, deployed the Ubuntu service, confirmed phone access and published the first prerelease and added the strategy panel, private watchlists and paper journal. |
 | [Day 2](day-02.md) | 22 December 2026 | Restored desktop connectivity after VM startup and built the authenticated market overview and monitoring dashboard. |
-| [Day 3](day-03.md) | 22 December 2026 | Added the private NIFTY 50 scanner and paper review. |
+| [Day 3](day-03.md) | 22 December 2026 | Deployed the NIFTY 50 scanner, paper review, authenticated Wi-Fi portal and user permissions through v0.6.0. |
 
 ## Add the next entry
 

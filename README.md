@@ -4,6 +4,12 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 
 **[v0.6.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.6.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Release history](CHANGELOG.md)
 
+## Project status
+
+**Day 3 deployed · v0.6.0** — The NIFTY 50 scanner and paper review are available on PC and trusted Wi-Fi devices. The owner manages [users and permissions](#users-and-permissions). See the [Day 3 checklist](docs/journal/day-03.md#deployment-checklist) for verification and remaining device checks.
+
+**Day 4 proposed** — Historical strategy comparisons with trading costs, drawdown and performance analysis.
+
 ## What you can do
 
 | Screen | What it shows | Where to open it |
@@ -92,7 +98,7 @@ Run python wifi_cert.py with cryptography installed once, then python wifi.py. U
 
 ## Day 3 scanner
 
-Sign in on the desktop and open **Stock scanner**. Search for a symbol or select a filter. Expand a result for individual votes and candle times. **+ Watchlist** saves to the list selected in Watchlists. **Paper review** opens a fresh Trend + RSI review for a ranked bullish stock. Review the levels before applying a plan and starting a paper strategy.
+Sign in on PC or Wi-Fi with Scanner permission and open **Stock scanner**. Search for a symbol or select a filter. Expand a result for individual votes and candle times. **+ Watchlist** saves to the list selected in Watchlists. **Paper review** opens a fresh Trend + RSI review for a ranked bullish stock. Review the levels before applying a plan and starting a paper strategy.
 
 The scanner shows quote coverage and warm-up progress. Rankings require 34 complete five-minute candles, available from 12:05 IST at the earliest. Read the [method and limitations](docs/journal/day-03.md) before interpreting a score. The shared Wi-Fi dashboard continues to show public market data only.
 
