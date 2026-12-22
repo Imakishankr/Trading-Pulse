@@ -31,9 +31,13 @@ with ThreadingHTTPServer(('127.0.0.1',0),Charts) as s:
     check('/portal.js',404)
     check('/strategy',501,'POST')
     check('/market/../state',404)
+    upstream.getresponse.return_value.status=404
+    with patch('dashboard.last_start',__import__('time').time()):
+        for route in ('/','/view/data','/view/app.js','/view/app.css'):check(route,200)
+    check('/state',404)
     s.allowed=set()
     check('/',403)
     s.shutdown()
-    assert upstream.request.call_count==7
+    assert upstream.request.call_count==11
     relay.stop()
     print('PASS')

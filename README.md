@@ -2,7 +2,7 @@
 
 Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
 
-**[v0.4.1 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.4.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Release history](CHANGELOG.md)
+**[v0.4.2 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.4.2)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Release history](CHANGELOG.md)
 
 ## What you can do
 
@@ -50,13 +50,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.4.1.tar.gz user@VM_IP:
+    scp pulse-0.4.2.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.4.1.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.4.2.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -80,7 +80,7 @@ Use the same Windows LAN URL on a phone, tablet or PC connected to the allowed s
 | http://127.0.0.1:8771/view | Same public view over the PC tunnel |
 | http://127.0.0.1:8771/ | Owner login on the host PC for paper trading, saved lists, journal and service health |
 
-The desktop and shared dashboards use one VM snapshot. Select a mover on the shared dashboard to open its NSE chart. Use Market overview to return. The theme is remembered per browser. The Wi-Fi view uses HTTP and has no login. Anyone on the allowed network can view public prices. Never send credentials through port 8780 or forward it to the internet.
+With v0.4.1 or newer on Ubuntu, both dashboards use one VM snapshot. If Ubuntu is still on v0.4.0, the Windows relay uses the same dashboard code with its own public quote cache. Prices may be sampled a few seconds apart. In that case use the LAN address on the PC too, since port 8771 does not yet serve /view. The SSH tunnel is required in both cases. Select a mover on the shared dashboard to open its NSE chart. Use Market overview to return. The theme is remembered per browser. The Wi-Fi view uses HTTP and has no login. Anyone on the allowed network can view public prices. Never send credentials through port 8780 or forward it to the internet.
 
 For an upgrade, update the VM package and the Windows checkout together, then restart the Windows relay once. Keep the tunnel running. Verify the Wi-Fi homepage shows Market overview and confirm /state and /portfolio return 404.
 
@@ -105,7 +105,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.4.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.4.2.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

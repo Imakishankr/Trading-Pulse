@@ -1,5 +1,9 @@
 # Pulse release history
 
+## 0.4.2 - 22 December 2026
+
+- Added Windows relay support for Ubuntu v0.4.0 while keeping the VM service running. An older VM uses a separate public data cache on Windows.
+
 ## 0.4.1 — 22 December 2026
 
 - Shared the responsive market overview on port 8780 for PCs, tablets and phones. The VM supplies both views from the same market cache.

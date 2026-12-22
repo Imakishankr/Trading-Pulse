@@ -27,6 +27,10 @@ Headless Edge returned no HTML on this machine. Switched the dashboard test to P
 
 Unified market viewing for phones and PCs. The shared homepage uses the same dashboard components and quote cache as the desktop. A separate public response omits service and account details. The relay only permits explicitly listed read-only paths. See [connection instructions](../../README.md#shared-viewing-on-wi-fi-and-pc).
 
+## Compatibility follow-up - v0.4.2
+
+The VM upgrade exited before changing Ubuntu v0.4.0. The updated Windows relay serves the dashboard with its own public feed when the VM lacks the shared endpoint. Chromium checks at 390 and 1366 pixels confirmed 3 benchmarks, 6 sectors, a 20-stock sample, mover navigation and return to the overview. Private routes remained blocked.
+
 ## Next work
 
 Build a scanner on the same timestamp and failure rules. Test halted symbols, holiday sessions, coverage loss and reconnection before expanding beyond the current sample.

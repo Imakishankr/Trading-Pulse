@@ -9,6 +9,24 @@ settings=json.loads(config.read_text(encoding='utf-8-sig')) if config.exists() e
 
 HOST=str(IPv4Address(settings.get('host','127.0.0.1')))
 PORT=8780
+def compatibility(path):
+    """Serve public market data on Windows when an older VM lacks /view."""
+    root=Path(__file__).resolve().parent
+    if path=='/view/data':
+        import dashboard
+        snap=dashboard.overview()
+        fields=('indices','sectors','total','advancing','declining','unchanged','gainers','losers',
+                'symbols','failures','loaded','loading','finished','now','schedule')
+        return json.dumps({k:snap[k] for k in fields},allow_nan=False).encode(),'application/json'
+    if path=='/view':
+        template=(root/'viewer.html').read_text(encoding='utf8')
+        before,content=template.split('<!--overview-->')
+        summary,after=content.split('<!--end-overview-->')
+        market=(root/'overview.html').read_text(encoding='utf8')
+        return (before+market.replace('<!--summary-->',summary)+after).encode(),'text/html; charset=utf-8'
+    file,kind={'/view/app.js':('dashboard.js','text/javascript'),'/view/app.css':('dashboard.css','text/css')}[path]
+    return (root/file).read_bytes(),kind+'; charset=utf-8'
+
 class Charts(BaseHTTPRequestHandler):
     def do_GET(self):
         if IPv4Address(self.client_address[0]) not in self.server.allowed or self.headers.get('Host')!=f'{HOST}:{PORT}':
@@ -20,11 +38,17 @@ class Charts(BaseHTTPRequestHandler):
         try:
             c.request('GET',path)
             result=c.getresponse()
-            if result.status!=200:return self.send_error(502)
-            body=result.read(3000001)
+            if result.status==404 and path.startswith('/view'):
+                body,kind=compatibility(path)
+            elif result.status==200:
+                body=result.read(3000001)
+                kind=result.getheader('Content-Type')
+                if path=='/charts' and b'backHome' not in body:
+                    body=Path(__file__).with_name('index.html').read_bytes()
+            else:return self.send_error(502)
             if len(body)>3000000:return self.send_error(502)
             self.send_response(200)
-            self.send_header('Content-Type',result.getheader('Content-Type'))
+            self.send_header('Content-Type',kind)
             self.send_header('Content-Length',str(len(body)))
             self.send_header('Cache-Control','no-store')
             self.send_header('X-Frame-Options','DENY')
