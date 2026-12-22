@@ -18,8 +18,38 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 #activity{max-height:210px;overflow:auto}#review,#watchMsg{overflow-wrap:anywhere}#watchMsg:empty{display:none}
 @media(max-width:560px){.tools input{max-width:145px}.slab{padding:12px}header{gap:8px}nav{gap:10px}}
 </style>
-<header><h1>Pulse / Paper desk</h1><div class=tools><b id=armed></b><span class=muted>Signing out keeps strategies running.</span><button class="compact subtle" id=logout>Sign out</button></div></header>
-<nav><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Paper ticket</a><a href="#journal">Trade journal</a><a href="/charts">Charts ↗</a></nav>
+<link rel="stylesheet" href="/dashboard.css">
+<aside id=rail>
+<div class=brand><svg width="33" height="33" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42e1b0"/><path d="M5 20H11L15 9L21 27L25 16H31" fill="none" stroke="#092524" stroke-width="3" stroke-linejoin="round"/></svg>Pulse</div>
+<nav id=links aria-label="Workspace">
+<a href="#overview">Dashboard</a><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Trade ticket</a><a href="#journal">Trade journal</a><a href="/charts" target="_blank" rel=noopener>Stock charts ↗</a><a href="#system">System health</a>
+</nav>
+<div class=foot><a href="#system" id=health>Connecting…</a><small id=build>Trading Pulse</small></div>
+</aside>
+<div id=workspace>
+<header id=top><div><div class=kicker id=localTime>INDIA · IST</div><h1 id=title>Market overview</h1></div>
+<div class=tools><b id=armed></b><button class="compact subtle" id=theme>Light theme</button><button class="compact subtle" id=logout title="Signing out keeps strategies running">Sign out</button></div></header>
+<div id=warning role=status hidden></div>
+<div id=overview>
+<div class=flex><div id=session>Checking schedule…</div><div class=tools><span class=muted id=feed>Loading quotes…</span><button id=reload class="subtle compact">Refresh</button></div></div>
+<div id=benchmarks class=three></div>
+<div class=split>
+<section class=card><div class=flex><h2 id=plotTitle>Index performance</h2><div class=tools><button id=focus class=compact>Focus</button><button id=compareIndex class="compact subtle">Compare %</button></div></div>
+<div class=tools id=zoom><button data-min="30">30m</button><button data-min="60">1h</button><button data-min="0" class=chosen>Session</button><span class=muted id=chartDate></span></div>
+<div id=plot></div><div class=muted id=cursor>Move across the chart to inspect prices.</div></section>
+<section class=card><div class=flex><h2>Sector map</h2><small>NSE · 1D</small></div><div id=sectors></div><div class=muted>Change from previous close. Select a sector to see its quote time.</div><div id=sectorInfo></div></section>
+</div>
+<div class=split>
+<section class=card><div class=flex><h2>Market breadth</h2><small id=coverage></small></div><div id=breadth></div>
+<div class=movers><div><h3>Top gainers</h3><div id=winners></div></div><div><h3>Top losers</h3><div id=losers></div></div></div>
+<details><summary class=muted>Tracked NSE sample · 20 stocks</summary><p id=sample></p></details></section>
+<section class=card><div class=flex><h2>Paper account</h2><a href="#journal">Journal ↗</a></div><div class=metrics id=paper></div><div class=muted id=paperNote></div><a id=positionLink href="#ticketBox">View trade ticket →</a></section>
+</div>
+<p class=muted>Yahoo Finance · Public quotes may be delayed. The countdown follows regular weekday hours only. The schedule does not account for holidays or special sessions. All times IST.</p>
+</div>
+<div id=system hidden><section class=card><h2>Service monitor</h2><div id=engine class=muted></div><div class=metrics id=vitals></div><p class=muted>Checks the private HTTP service every four seconds. A successful response does not confirm broker connectivity. Signing out leaves running strategies active.</p></section>
+<section class=card><h2>Index feed status</h2><div id=feeds></div></section></div>
+<div id=desk>
 <section class=slab id=watch><div class=tools><h2>Watchlists</h2><select aria-label="Watchlist" id=listName></select>
 <button class="compact subtle" id=newList>New list</button><button class="compact subtle" id=deleteList>Delete list</button></div>
 <div id=tiles class=strip></div><div class=muted>Choose a stock to load it below. Signals use the selected rules and fresh quotes only.</div>
@@ -51,14 +81,15 @@ body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 <select name=mode><option value=public>Paper · Public prices</option><option value=paper>Paper · Kite quotes</option><option id=live value=live disabled>Live · NSE cover order</option></select><div id=planSummary style="width:100%"></div><button id=start>Start paper strategy</button></form>
 <p id=notice></p><p>Stop &lt; entry ≤ limit &lt; target. Maximum ₹10,000 order value and ₹200 planned risk. Actual loss can exceed this.</p></section>
 <section><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><div id=openAnalysis class=muted></div><details id=activity><summary>Activity log</summary><pre id=events></pre></details></section></main>
-<section id=journal class=slab><div class=tools><h2>Paper trade journal</h2><select id=filter aria-label="Journal symbol"><option value="">All stocks</option></select></div>
+</div><div id=ledger><section id=journal class=slab><div class=tools><h2>Paper trade journal</h2><select id=filter aria-label="Journal symbol"><option value="">All stocks</option></select></div>
 <div class=metrics id=metrics></div><div id=history></div><div class=muted>Gross results exclude charges and slippage. R is gross P&amp;L divided by initial risk. Only new paper trades are recorded.</div></section>
-<p>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
-<script>
+</div><p id=hours class=muted>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
+</div><script>
 const el=id=>document.getElementById(id)
 async function refresh(){
-try{let response=await fetch('/state');if(response.status===401){location.replace('/');return}
+try{let response=await fetch('/state',{signal:AbortSignal.timeout(6500)});if(response.status===401){location.replace('/');return}
 let s=await response.json()
+window.dispatchEvent(new CustomEvent('pulseState',{detail:s}))
 if(window.updatePortfolio)window.updatePortfolio(s)
 el('armed').textContent=s.armed?'Live enabled today':'Live locked'
 el('live').disabled=!s.armed||!!applied
@@ -67,7 +98,7 @@ el('position').textContent=s.config?(s.public?'Public paper':'Kite')+'\n'+Object
 if(s.config?.rules)el('position').textContent+='\nSignal  '+(s.indicator||'Waiting for check')
 if(s.fill&&s.phase==='Open')el('position').textContent+='\nFilled  '+money(s.fill)
 el('error').textContent=s.error||'';el('events').textContent=s.events.join('\n')
-}catch{el('error').textContent='Server disconnected. Check Kite immediately.'}}
+}catch{window.dispatchEvent(new Event('pulseOffline'));el('error').textContent='Server disconnected. Check Kite immediately.'}}
 async function send(d){
 try{let r=await fetch('/strategy',{method:'POST',headers:{'X-Pulse':'1'},body:JSON.stringify(d)})
 if(r.status===401){location.replace('/');return}
@@ -140,4 +171,5 @@ el('halt').onclick=()=>send({action:'halt'});setInterval(refresh,4000)
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 </script>
 <script src="/portal.js"></script>
+<script src="/dashboard.js"></script>
 <script>refresh()</script>

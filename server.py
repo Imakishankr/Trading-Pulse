@@ -1,5 +1,5 @@
 import asyncio,os,math,secrets,copy
-import owner,portfolio
+import owner,portfolio,dashboard
 from app import *
 from market import paper_quote
 from indicators import RULES, agreement
@@ -8,6 +8,7 @@ from mcp.client.stdio import stdio_client
 statefile=Path(os.getenv('STATE_DIRECTORY','.'))/'pulse.json'
 state=json.loads(statefile.read_text()) if statefile.exists() else dict(phase='Idle',events=[],enabled=False)
 guard=threading.RLock()
+last_cycle=None
 def commit(event='',**changes):
     with guard:save(event,changes)
 def save(event,changes):
@@ -52,11 +53,15 @@ class Web(Handler):
         self.wfile.write(body)
     def do_GET(self):
         if not self.valid():return self.send_error(403)
-        if self.path in ('/','/state','/portfolio','/portal.js') or self.path.startswith('/replay/'):
+        if self.path in ('/','/state','/portfolio','/portal.js','/overview','/dashboard.js','/dashboard.css') or self.path.startswith('/replay/'):
             signed=owner.session(self.headers.get('Cookie',''))
             if self.path=='/':
                 return self.reply(200,(root/('desk.html' if signed else 'signin.html')).read_bytes(),'text/html')
             if not signed:return self.reply(401)
+            if self.path=='/overview':
+                return self.reply(200,json.dumps(dashboard.overview(),allow_nan=False).encode())
+            if self.path in ('/dashboard.css','/dashboard.js'):
+                return self.reply(200,(root/self.path[1:]).read_bytes(),'text/css' if self.path.endswith('css') else 'text/javascript')
             if self.path=='/portal.js':return self.reply(200,(root/'portal.js').read_bytes(),'text/javascript')
             if self.path.startswith('/replay/'):
                 if not re.fullmatch(r'/replay/[A-Z0-9&-]{1,20}[.](NS|BO)',self.path):return self.reply(400)
@@ -68,7 +73,7 @@ class Web(Handler):
                         result=dict(lists=state.get('lists',portfolio.DEFAULT),journal=state.get('journal',[]))
                     else:
                         result={k:v for k,v in state.items() if k not in ('lists','journal')}
-                        result.update(armed=armed(),revision=state.get('revision',0))
+                        result.update(cycleAge=None if last_cycle is None else int(time.monotonic()-last_cycle),paper=dashboard.paper_summary(state, datetime.now(ist)),armed=armed(),revision=state.get('revision',0))
             return self.reply(200,json.dumps(result).encode())
         if self.path=='/charts':self.path='/'
         super().do_GET()
@@ -175,6 +180,7 @@ async def tick(call,now):
     else:await call('close_cover',parent=oid,tag=tag)
 
 async def run():
+    global last_cycle
     params=StdioServerParameters(command=sys.executable,args=[str(root/'bridge.py')],env=dict(os.environ))
     async with stdio_client(params) as (r,w),ClientSession(r,w) as client:
         await client.initialize()
@@ -187,6 +193,7 @@ async def run():
             try:await tick(call,datetime.now(ist))
             except Exception:
                 with guard:state['error']='Kite or MCP error. Check login, quotes and orders in Kite.'
+            last_cycle=time.monotonic()
             await asyncio.sleep(6)
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',8770),Web)

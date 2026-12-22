@@ -20,6 +20,8 @@ with ThreadingHTTPServer(('127.0.0.1',0),Charts) as s:
     check('/',200)
     check('/market/TCS.BO',200)
     check('/state',404)
+    check('/overview',404)
+    check('/dashboard.js',404)
     check('/portfolio',404)
     check('/login',501,'POST')
     check('/portal.js',404)

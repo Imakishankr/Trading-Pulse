@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 0.4.0 — 22 December 2026
+
+- Added the authenticated desktop overview, navigation, saved light/dark preference and system health.
+- Added focus and percentage comparison charts for three benchmarks, six sector tiles, tracked breadth and clickable movers.
+- Added IST daily gross results and position exposure. Delayed or missing quotes do not generate placeholder prices.
+- Added backend, access-control, browser and public-data preflight checks. No broker rules or account migration changed.
+
 ## 0.3.0 — 21 December 2026
 
 - Added a single-owner portal login, sign-out, session expiry and saved NSE/BSE watchlists.

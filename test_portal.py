@@ -26,7 +26,7 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         c.close()
         return b
     assert b'Sign in' in call('/')
-    for url in ('/portfolio','/state','/portal.js','/replay/ABC.NS'):call(url,401)
+    for url in ('/overview','/dashboard.js','/dashboard.css','/portfolio','/state','/portal.js','/replay/ABC.NS'):call(url,401)
     for url in ('/watchlist','/strategy'):call(url,401,{})
     call('/login',503,{})
     creds=dict(name='tester',password=secrets.token_urlsafe(22))
@@ -35,6 +35,10 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     call('/login',401,dict(name='tester',password='bad'))
     call('/login',204,creds)
     assert b'Watchlists' in call('/')
+    assert b'benchmarks' in call('/dashboard.js') and b'#rail' in call('/dashboard.css')
+    with patch('dashboard.last_start',int(time.time())):
+        assert len(json.loads(call('/overview'))['indices'])==3
+    assert json.loads(call('/state'))['paper']['gross']==0
     call('/watchlist',204,dict(action='create',name='Growth'))
     add=dict(action='add',name='Growth',symbol='NSE:ABC')
     call('/watchlist',204,add)

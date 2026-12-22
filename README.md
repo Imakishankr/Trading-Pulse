@@ -2,12 +2,14 @@
 
 Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
 
-**[v0.3.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.3.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Release history](CHANGELOG.md)
+**[v0.4.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.4.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Release history](CHANGELOG.md)
 
 ## What you can do
 
 | Screen | What it shows | Where to open it |
 | --- | --- | --- |
+| Dashboard | Benchmark charts, sector heatmap, sample movers, breadth and paper exposure | [Private overview](http://127.0.0.1:8771/#overview) |
+| System health | Service uptime, strategy heartbeat and index feed checks | [Health monitor](http://127.0.0.1:8771/#system) |
 | Strategy desk | Entry band, share quantity, stop, target, position and event history | [Desktop](http://127.0.0.1:8771/) through the SSH tunnel |
 | Market charts | NSE and BSE prices with separate timestamps, volume, candles, EMA, RSI and MACD | [Desktop charts](http://127.0.0.1:8771/charts) or the read-only mobile relay |
 | Daily backtest | Historical simulated trades, profit and loss, and win rate using daily signals | Below the chart |
@@ -15,6 +17,8 @@ Trading Pulse is a single-user dashboard for following NSE and BSE stocks and te
 **Start in public paper mode.** No broker login is needed. Public prices come from Yahoo Finance and can be delayed. If a quote is cached or more than 30 seconds old, the public strategy pauses simulated fills. The daily backtest never sends orders.
 
 Live trading is locked by default. We tested the Kite Connect order path with simulated broker responses only. See [the operating limits](#live-mode) before considering any broker connection.
+
+See [Dashboard guide and test plan](docs/dashboard.md) for quote timing, P&L definitions, controls and failure handling.
 
 ## How the pieces fit together
 
@@ -46,13 +50,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.3.0.tar.gz user@VM_IP:
+    scp pulse-0.4.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.3.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.4.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -69,7 +73,7 @@ From Windows keep this tunnel open and browse http://127.0.0.1:8771. Closing SSH
 
 Use local port 8771 for the SSH tunnel. On the Windows host, create mobile.local.json alongside mobile_charts.py. Replace these documentation addresses with your actual LAN address and subnet.
 
-    {"host":"192.0.2.10","subnet":"192.0.3.0/24"}
+    {"host":"192.0.2.10","subnet":"192.0.2.0/24"}
 
 Run python mobile_charts.py. Allow TCP port 8780 only for that local address, program and trusted subnet. Browse http://192.0.2.10:8780 on the phone using the actual host address. All devices on that subnet can read public charts over HTTP. Keep the private desk behind SSH. Without a configuration file the relay binds only to loopback.
 
@@ -78,14 +82,15 @@ Run python mobile_charts.py. Allow TCP port 8780 only for that local address, pr
 Use Git and Python 3.12. Create a virtual environment and install requirements.txt. Run these tests without broker credentials.
 
     python test_server.py
+    python test_dashboard.py
     python test_portal.py
     python test_market.py
     python test_indicators.py
     python test_mobile.py
 
-For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. The optional Windows Edge tests need a snapshot or the existing tunnel on 8771.
+For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.3.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.4.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

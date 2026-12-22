@@ -1,0 +1,42 @@
+:root{color-scheme:dark;--base:#0a1019;--surface:#111b29;--soft:#172435;--line:#26364b;--ink:#edf3fd;--dim:#9cb0c8;--mint:#4ce1b6;--red:#ff8294;--gold:#f2bb71;--blue:#79afff}
+:root.light{color-scheme:light;--base:#f3f6fa;--surface:#fff;--soft:#edf2f8;--line:#d9e1ec;--ink:#172438;--dim:#51677e;--mint:#047961;--red:#b92848;--gold:#8e5700;--blue:#275ca8}
+*{box-sizing:border-box}body#app,body:has(#workspace){background:var(--base);color:var(--ink);max-width:none;margin:0;width:100%;font:14px/1.45 system-ui;font-variant-numeric:tabular-nums}
+#rail{position:fixed;left:0;top:0;bottom:0;width:212px;background:var(--surface);border-right:1px solid var(--line);padding:26px 15px;display:flex;flex-direction:column;z-index:3}
+.brand,#links a,.flex,#session{display:flex;align-items:center;gap:10px}.brand{font-size:25px;font-weight:730;letter-spacing:-1px;padding:0 12px}
+#links{flex-direction:column;gap:5px;margin-top:40px}#links a{padding:13px 12px;border-radius:9px;font-weight:550;color:var(--dim);white-space:nowrap}
+#links a:hover,.subtle:hover{background:var(--soft)}#links .active{background:color-mix(in srgb,var(--mint) 12%,transparent);color:var(--mint)}
+.foot{margin-top:auto;padding:14px;display:grid;gap:8px}.foot a{font-size:13px}
+#workspace{margin-left:212px;padding:24px clamp(16px,3vw,54px);max-width:1680px}
+#top{padding-bottom:18px;border-bottom:1px solid var(--line);margin-bottom:19px}
+#top h1{color:var(--ink);font-size:clamp(22px,2vw,30px);letter-spacing:-1px;margin:3px 0}
+.kicker{font-size:11px;font-weight:650;letter-spacing:1.4px;color:var(--dim)}#armed,#session{font-size:13px}
+a,b,.good,.up{color:var(--mint)}a{text-decoration:none}.bad,.down{color:var(--red)}.warn,#warning{color:var(--gold)}
+#warning{border:1px solid var(--gold);border-radius:9px;padding:12px;margin-bottom:16px}
+#workspace .muted,small,#workspace p,#workspace label,#workspace pre{color:var(--dim)}small{font-size:12px}
+#workspace section,#workspace .venue,#workspace #strategyPanel{background:var(--surface);color:var(--ink);border-color:var(--line)}
+#workspace button.subtle,#workspace input,#workspace select,#workspace .metrics div,#workspace .tile,#workspace #strategyPanel .level,#workspace #strategyPanel .rule{background:var(--soft);color:var(--ink);border-color:var(--line)}
+#workspace .tile.active,#workspace #strategyPanel .rule:has(:checked){border-color:var(--mint)}
+#workspace .tile button,#workspace #strategyPanel .advice,#workspace #planSummary,#workspace #ticket{color:var(--ink)}
+#workspace .tile small,#workspace .depth,#workspace .venue small,#workspace .note{color:var(--dim)}
+#workspace .card,#workspace .bench{margin:0;padding:18px;border-radius:15px;min-width:0}
+#workspace .card h2,#workspace h3{margin:0;font-size:16px;letter-spacing:-.2px}#workspace h3{font-size:13px;color:var(--dim);margin-bottom:8px}
+.flex{justify-content:space-between;flex-wrap:wrap}.three,.split,.movers,#sectors{display:grid;gap:15px;margin:16px 0}
+.three{grid-template-columns:repeat(3,minmax(0,1fr))}.split{grid-template-columns:minmax(0,1.82fr) minmax(290px,1fr)}
+#workspace .bench{border:1px solid var(--line);background:var(--surface);text-align:left;font-size:14px;color:var(--ink);font-weight:550;position:relative}
+#workspace .bench.selected{border-color:var(--mint)}.bench strong{font-size:clamp(19px,1.9vw,28px);display:block;letter-spacing:-.6px;margin:7px 0 3px}.bench small{font-weight:450;margin-left:4px}
+.bench svg{width:34%;height:42px;position:absolute;right:12px;top:43px}
+#sectors,.movers,#paper{grid-template-columns:repeat(2,minmax(0,1fr))}
+#sectors{gap:6px}#sectors button{border:0;border-radius:8px;font-size:13px;text-align:left;margin:0;padding:12px;color:var(--ink);background:var(--soft)}
+#sectors strong{display:block;font-size:18px}#sectorInfo{font-size:12px;margin-top:6px;color:var(--dim)}
+#zoom{margin:12px 0;gap:4px}#zoom button{margin:0;background:none;width:auto;padding:5px 9px;color:var(--dim);font-size:12px;border:0}
+#zoom .chosen{background:var(--soft);color:var(--ink)}#chartDate{margin-left:auto}#plot{height:244px;position:relative}
+#plot svg{width:100%;height:100%;cursor:crosshair;touch-action:pan-y}#cursor{min-height:34px}
+#breadth{margin-top:12px}.breadthbar{height:8px;display:flex;border-radius:10px;overflow:hidden;background:var(--soft);margin-bottom:8px}
+#workspace .move,#feeds div{font:13px system-ui;color:var(--ink);background:none;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;padding:10px 0;display:flex;justify-content:space-between;gap:5px;flex-wrap:wrap}
+#workspace .move:hover{background:var(--soft)}#positionLink{display:block;margin-top:18px}#system .card{margin-bottom:16px}#feeds{margin-top:16px}
+#workspace [hidden]{display:none!important}#paper strong{font-size:18px;overflow-wrap:anywhere}#desk,#ticketBox,#strategyPanel{scroll-margin-top:12px}
+.light #workspace #strategyPanel [data-v="1"]{color:var(--mint)}.light #workspace #strategyPanel [data-v="-1"]{color:var(--red)}.light #workspace #strategyPanel [data-v="0"]{color:var(--gold)}
+.light #workspace .venue span,.light #workspace .venue small{color:var(--ink)!important}
+@media(max-width:1140px){#rail{width:176px;padding:20px 9px}#workspace{margin-left:176px;padding:18px}.split{grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr)}.bench svg{display:none}}
+@media(max-width:960px){#rail{position:static;width:100%;padding:10px 14px;border-bottom:1px solid var(--line)}#links{flex-direction:row;flex-wrap:wrap;overflow:auto;margin:8px 0 0}#links a{padding:10px;font-size:13px}#workspace{margin:0;padding:14px}.foot{position:absolute;right:10px;top:8px;padding:10px}.foot small{display:none}.split{grid-template-columns:1fr}#sectors{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:650px){.three{gap:6px;grid-template-columns:1fr}#workspace .bench{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px;gap:7px}.bench strong{margin:0;font-size:16px}.bench small{width:100%}#workspace .card{padding:13px}#sectors button{padding:9px 5px}#sectors strong{font-size:15px}.movers{grid-template-columns:1fr}#plot{height:200px}#workspace .tools button{font-size:12px;padding:8px}#top{gap:9px}#session{font-size:12px}}

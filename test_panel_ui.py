@@ -1,5 +1,6 @@
-"""Windows Edge offline desk test with no network, broker or order submissions."""
-import subprocess,tempfile,pathlib
+"""Chromium offline desk test with no network, broker or order submissions."""
+import tempfile,pathlib
+from playwright.sync_api import sync_playwright
 read=lambda f:pathlib.Path(f).read_text(encoding='utf8')
 html=read('desk.html').replace('<script src="/prices.js"></script>',"""<script>
 window.onerror=(m,u,l)=>document.title='ERROR '+m+' '+l;
@@ -8,9 +9,34 @@ window.fetch=async path=>({ok:true,json:async()=>path==='/portfolio'?{lists:{Cor
 analysis:{current:true,closed:'09:59',count:45,values:{ema:[100,99],rsi:58,macd:0.1,vwap:99.7},votes:{ema:1,rsi:1,macd:1,vwap:1},atr:1,low:98}}})
 </script><script>"""+read('prices.js')+'\n'+read('panel.js')+'</script>')
 html=html.replace('<script src="/portal.js"></script>','<script>'+read('portal.js')+'</script>')
+html=html.replace('<link rel="stylesheet" href="/dashboard.css">','<style>'+read('dashboard.css')+'</style>')
+fixture="""<script>
+const orig=window.fetch
+const row={name:'Index',price:103,previous:100,pct:3,stamp:10000,points:[[9500,101],[9600,99],[10000,103]]}
+window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({indices:[row,{...row,name:'Bank'},{...row,name:'Sensex'}],sectors:Array(6).fill(row),now:10000,finished:10000,schedule:{inside:true,until:12000},version:'test',sources:28,loaded:28,failures:0,advancing:1,declining:0,unchanged:0,total:20,symbols:['TCS'],gainers:[{...row,name:'TCS'}],losers:[],uptime:50})}:orig(p)
+</script>"""
+html=html.replace('<script src="/dashboard.js"></script>',fixture+'<script>'+read('dashboard.js')+'</script>')
 html+="""<script>
 setTimeout(()=>{
  function check(ok,why){if(!ok)throw Error(why)}
+ check(document.querySelectorAll('.bench').length===3,'benchmarks')
+ check(el('sectors').children.length===6,'sectors')
+ check(document.documentElement.scrollWidth<=innerWidth+1,'overflow '+document.documentElement.scrollWidth)
+ el('compareIndex').click()
+ check(el('plot').querySelectorAll('circle').length===3,'comparison')
+ el('zoom').querySelector('button').click()
+ el('theme').click()
+ check(document.documentElement.classList.contains('light'),'light')
+ el('theme').click()
+ if(location.search==='?preview'){document.title='PASS panel';return}
+ el('winners').firstChild.click()
+ window.dispatchEvent(new Event('hashchange'))
+ check(el('stock').value==='TCS'&&!el('desk').hidden,'mover')
+ el('stock').value='RELIANCE';changeStock()
+ window.dispatchEvent(new Event('pulseOffline'))
+ check(!el('warning').hidden&&el('start').disabled,'offline warning')
+ window.dispatchEvent(new CustomEvent('pulseState',{detail:{cycleAge:1,armed:false,paper:{gross:45,closed:2}}}))
+ check(el('warning').hidden&&el('paper').textContent.includes('45.00'),'paper summary')
  check(el('decision').textContent==='BUY','decision')
  el('copyPlan').click()
  check(ticket.entry.value==100&&ticket.stop.value==98.5&&ticket.target.value==103.3,'levels')
@@ -29,9 +55,18 @@ setTimeout(()=>{
  document.title='PASS panel'
 },500)
 </script>"""
-with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwright() as pw:
     file=pathlib.Path(d)/'test.html'
     file.write_text(html,encoding='utf8')
-    r=subprocess.run([r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe','--headless','--disable-gpu','--no-first-run','--user-data-dir='+d,'--virtual-time-budget=1000','--dump-dom',file.as_uri()],capture_output=True,timeout=30)
-    assert b'<title>PASS panel</title>' in r.stdout, r.stdout[:360]
-    print('PASS panel, stop methods, exchange change, delayed quote and paper ticket')
+    browser=pw.chromium.launch()
+    for width in [1440,1024,768,390]:
+        page=browser.new_page(viewport=dict(width=width,height=960))
+        errors=[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        page.goto(file.as_uri())
+        page.wait_for_timeout(800)
+        assert page.title()=='PASS panel' and not errors,(width,page.title(),errors)
+        page.close()
+    browser.close()
+    print('PASS dashboard at 4 widths, chart switch, theme, mover, stop methods, exchange change and paper ticket')

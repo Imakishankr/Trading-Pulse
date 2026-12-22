@@ -5,10 +5,11 @@ Each entry records one working day. It explains what changed, why we made those 
 | Day | Date | Outcome |
 | --- | --- | --- |
 | [Day 1](day-01.md) | 21 December 2026 | Built the dashboard, deployed the Ubuntu service, confirmed phone access and published the first prerelease and added the strategy panel, private watchlists and paper journal. |
+| [Day 2](day-02.md) | 22 December 2026 | Restored desktop connectivity after VM startup and built the authenticated market overview and monitoring dashboard. |
 
 ## Add the next entry
 
-1. Copy [the entry template](template.md) to day-02.md for the next working day. Continue with day-03.md and so on.
+1. Copy [the entry template](template.md) to day-03.md for the next working day. Continue in sequence.
 2. Record the date and link the relevant commits, pull requests or issues. Distinguish changes tested locally from changes installed on the VM.
 3. Add a row to the table above and commit the entry with the work it describes.
 4. Keep account identifiers, credentials, network addresses and raw trading records out of the journal.
