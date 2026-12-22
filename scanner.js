@@ -20,7 +20,7 @@
   return summary+' · '+ready.length+' ready'+(ready.some(r=>r.score)?'':'. No recent stocks agree across both timeframes.')
  }
  let rows=[],busy=false,next,received=0
- const active=()=>location.hash==='#scanner'&&!document.hidden
+ const active=()=>(window.deskRoute?deskRoute(location.hash.slice(1)):location.hash.slice(1))==='scanner'&&!document.hidden
  const date=t=>new Date(t*1000).toLocaleString('en-GB',{timeZone:'Asia/Kolkata',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
  const trend=r=>r.direction>0?'Bullish':r.direction<0?'Bearish':r.ready?'Mixed':'Incomplete'
  function review(symbol){
@@ -62,8 +62,8 @@
    el('scanMsg').textContent=await window.saveScanStock(list,r.symbol)?r.symbol+' saved to '+list:'Could not save. Check the watchlist capacity and connection.'
    add.disabled=false
   }
-  actions.append(add)
-  if(r.recent&&r.direction===1&&r.score){
+  if(!window.rights||rights.includes('watchlists'))actions.append(add)
+  if((!window.rights||rights.includes('paper'))&&r.recent&&r.direction===1&&r.score){
    const paper=node('button','Paper review')
    paper.onclick=()=>{if(active()&&r.stamp+30>=received+(performance.now()-loaded)/1000)review(r.symbol);else poll()}
    actions.append(paper)

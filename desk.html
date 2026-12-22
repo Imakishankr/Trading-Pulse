@@ -26,9 +26,21 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 </nav>
 <div class=foot><a href="#system" id=health>Connecting…</a><small id=build>Trading Pulse</small></div>
 </aside>
+<!--rights-->
 <div id=workspace>
+<dialog id=usersBox style="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(94vw,540px);padding:24px">
+<div class=flex><h2>Users &amp; permissions</h2><button id=closeUsers class=subtle>Close</button></div>
+<p>Superadmin retains user management and real orders. Paper traders share one strategy and can stop each other’s public paper trades.</p>
+<form id=userForm style="display:grid;gap:14px">
+<label>Account<select id=userPick></select></label>
+<label>Username<input id=userName required pattern="[a-z0-9_.\-]{2,32}" maxlength=32 placeholder="Lowercase letters, digits, . _ -"></label>
+<label>Passphrase<input id=userPass autocomplete=new-password type=password minlength=15 maxlength=128 placeholder="15–128 characters"></label>
+<fieldset id=grants style="display:grid;gap:10px;border:1px solid var(--line)"><legend>Permissions</legend></fieldset>
+<label><input type=checkbox id=userEnabled checked> Account enabled</label>
+<button id=userSubmit> Add user </button></form><p id=userMsg role=status></p>
+</dialog>
 <header id=top><div><div class=kicker id=localTime>INDIA · IST</div><h1 id=title>Market overview</h1></div>
-<div class=tools><b id=armed></b><button class="compact subtle" id=theme>Light theme</button><button class="compact subtle" id=logout title="Signing out keeps strategies running">Sign out</button></div></header>
+<div class=tools><button hidden class="compact subtle" id=manageUsers>Users &amp; permissions</button><b id=armed></b><button class="compact subtle" id=theme>Light theme</button><button class="compact subtle" id=logout title="Signing out keeps strategies running">Sign out</button></div></header>
 <div id=warning role=status hidden></div>
 <!--overview--><section class=card><div class=flex><h2>Paper account</h2><a href="#journal">Journal ↗</a></div><div class=metrics id=paper></div><div class=muted id=paperNote></div><a id=positionLink href="#ticketBox">View trade ticket →</a></section><!--end-overview--><div id=system hidden><section class=card><h2>Service monitor</h2><div id=engine class=muted></div><div class=metrics id=vitals></div><p class=muted>Checks the private HTTP service every four seconds. A successful response does not confirm broker connectivity. Signing out leaves running strategies active.</p></section>
 <section class=card><h2>Index feed status</h2><div id=feeds></div></section></div>
@@ -164,6 +176,67 @@ summary()
 sync();setInterval(sync,15000);setInterval(()=>{if(instrument()){showPair(instrument());paintPanel(marketKey())}},3000)
 el('halt').onclick=()=>send({action:'halt'});setInterval(refresh,4000)
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
+</script>
+<script>
+if(window.rights){
+ const can=k=>rights.includes(k)
+ const map={overview:'dashboard',system:'dashboard',scanner:'scanner',watch:'watchlists',journal:'journal',ticketBox:'paper',strategyPanel:'paper'}
+ const allowed=id=>can(map[id])
+ for(const link of document.querySelectorAll('#links a'))if(link.hash&&!allowed(link.hash.slice(1)))link.hidden=true
+ window.deskRoute=id=>allowed(id)?id:Object.keys(map).find(allowed)
+ el('health').hidden=!can('dashboard')
+ el('watch').hidden=el('addStock').hidden=!can('watchlists')
+ el('ticketBox').parentElement.hidden=!can('paper')
+ el('paper').closest('section').hidden=!can('admin')
+ if(!can('admin')){
+  ticket.mode.options[1].hidden=true
+  el('live').hidden=true
+  if(!can('paper'))el('copyPlan').hidden=true
+ }
+ if(can('admin')){
+  const box=el('usersBox'),pick=el('userPick'),nameField=el('userName'),password=el('userPass'),msg=el('userMsg')
+  const options={dashboard:'Dashboard & health',scanner:'Stock scanner',watchlists:'View and edit shared watchlists',journal:'Read shared paper journal',paper:'Start and stop shared public paper trades'}
+  for(const [key,text] of Object.entries(options)){
+   const label=document.createElement('label'),input=document.createElement('input')
+   input.type='checkbox';input.value=key;input.style.width='auto'
+   label.append(input,' '+text);el('grants').append(label)
+  }
+  const inputs=[...el('grants').querySelectorAll('input')]
+  let records=[]
+  function select(){
+   const user=records.find(u=>u.name===pick.value)
+   nameField.value=user?.name||'';nameField.readOnly=!!user
+   password.value='';password.required=!user
+   password.placeholder=user?'Leave blank to keep passphrase':'15–128 characters'
+   el('userEnabled').checked=user?.enabled??true
+   inputs.forEach(i=>i.checked=(user?.rights||['dashboard']).includes(i.value))
+   el('userSubmit').textContent=user?'Save and sign user out':'Add user'
+  }
+  pick.onchange=()=>{msg.textContent='';select()}
+  async function accounts(data){
+   el('userSubmit').disabled=true
+   try{
+    const r=await fetch('/users',data?{method:'POST',headers:{'X-Pulse':'1'},body:JSON.stringify(data)}:{})
+    if(!r.ok)throw Error()
+    records=await r.json()
+    pick.replaceChildren(new Option('+ New user',''),...records.map(u=>new Option(u.name+(u.enabled?'':' · Disabled'),u.name)))
+    pick.value=data?.name||'';select()
+    msg.textContent=data?'Saved '+data.name:''
+   }catch{msg.textContent='Could not load or save. Check the username, passphrase and connection.'}
+   finally{el('userSubmit').disabled=false}
+  }
+  el('manageUsers').hidden=false
+  el('manageUsers').onclick=()=>{box.showModal();accounts()}
+  box.onclose=()=>password.value=''
+  el('closeUsers').onclick=()=>box.close()
+  el('userForm').onsubmit=e=>{
+   e.preventDefault()
+   const rights=inputs.filter(i=>i.checked).map(i=>i.value)
+   if(!rights.length){msg.textContent='Select at least one permission.';return}
+   accounts({action:pick.value?'update':'create',name:nameField.value,password:password.value,enabled:el('userEnabled').checked,rights})
+  }
+ }
+}
 </script>
 <script src="/portal.js"></script>
 <script src="/dashboard.js"></script>

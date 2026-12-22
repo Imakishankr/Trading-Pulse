@@ -1,3 +1,4 @@
+[hidden]{display:none!important}#usersBox input[type=checkbox]{width:auto}#usersBox::backdrop{background:#020915aa}
 :root{color-scheme:dark;--base:#0a1019;--surface:#111b29;--soft:#172435;--line:#26364b;--ink:#edf3fd;--dim:#9cb0c8;--mint:#4ce1b6;--red:#ff8294;--gold:#f2bb71;--blue:#79afff}
 :root.light{color-scheme:light;--base:#f3f6fa;--surface:#fff;--soft:#edf2f8;--line:#d9e1ec;--ink:#172438;--dim:#51677e;--mint:#047961;--red:#b92848;--gold:#8e5700;--blue:#275ca8}
 *{box-sizing:border-box}body#app,body:has(#workspace){background:var(--base);color:var(--ink);max-width:none;margin:0;width:100%;font:14px/1.45 system-ui;font-variant-numeric:tabular-nums}

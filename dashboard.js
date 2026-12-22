@@ -16,7 +16,8 @@ const links=[...document.querySelectorAll('#links a')]
 links.forEach((link,i)=>link.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'))
 function route(){
  if(viewer){plot();return}
- const id=location.hash.slice(1)||'overview'
+ const requested=location.hash.slice(1)||'overview'
+ const id=window.deskRoute?window.deskRoute(requested):requested
  const view=id==='scanner'?'scanner':id==='system'?'system':id==='journal'?'ledger':['watch','ticketBox','strategyPanel'].includes(id)?'desk':'overview'
  for(const name of ['scanner','system','ledger','desk','overview'])$(name).hidden=name!==view
  $('hours').hidden=view!=='desk'
@@ -153,7 +154,7 @@ function render(){
   $(id).replaceChildren(...rows.map(r=>{
    const b=node('button',r.name,'move');b.append(node('small',money(r.price)),node('b',pct(r.pct),tone(r.pct)))
    b.title='Load '+r.name+' · '+status(r)
-   b.onclick=()=>{if(viewer){location.href='/charts#'+encodeURIComponent(r.name+'.NS');return}
+   b.onclick=()=>{if(viewer||window.rights&&!rights.includes('paper')){location.href='/charts#'+encodeURIComponent(r.name+'.NS');return}
     if(ticket.entry.value&&!confirm('Replace the draft ticket with '+r.name+'?'))return
     $('exchange').value='NSE';$('stock').value=r.name;changeStock();location.hash='strategyPanel'}
    return b
@@ -169,7 +170,7 @@ function render(){
  $('feeds').replaceChildren(...[...d.indices,...d.sectors].map(r=>{const row=node('div',r.name);row.append(node('span',status(r),r.failed||!r.stamp||now()-r.stamp>30?'warn':'good'));return row}))
 }
 async function load(){
- if(busy)return
+ if(busy||window.rights&&!rights.includes('dashboard'))return
  clearTimeout(timer);busy=true
  try{
   const r=await fetch(viewer?'/view/data':'/overview',{signal:AbortSignal.timeout(7000)})

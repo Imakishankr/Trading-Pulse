@@ -2,7 +2,7 @@
 import tempfile,pathlib
 from playwright.sync_api import sync_playwright
 read=lambda f:pathlib.Path(f).read_text(encoding='utf8')
-template=read('desk.html')
+template=read('desk.html').replace('<!--rights-->','<script>window.rights=["admin","dashboard","paper","watchlists","journal","scanner"]</script>')
 before,content=template.split('<!--overview-->')
 summary,after=content.split('<!--end-overview-->')
 html=(before+read('overview.html').replace('<!--summary-->',summary)+after).replace('<script src="/prices.js"></script>',"""<script>
@@ -71,6 +71,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.goto(file.as_uri())
         page.wait_for_timeout(800)
         assert page.title()=='PASS panel' and not errors,(width,page.title(),errors)
+        page.evaluate("window.realFetch=window.fetch;window.fetch=async(p,o)=>({ok:true,json:async()=>[]})")
+        page.click('#manageUsers',timeout=3000)
+        assert page.locator('#grants input').count()==5
+        page.click('#closeUsers')
+        page.evaluate("window.fetch=window.realFetch")
         page.evaluate("""()=>{
          const old=window.fetch
          window.fetch=async(p,options)=>{

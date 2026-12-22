@@ -1,4 +1,4 @@
-"""Single owner, provisioned only from the VM console. Sessions expire on restart."""
+"""Console owner and delegated accounts. Sessions expire on restart."""
 from pathlib import Path
 from http.cookies import SimpleCookie, CookieError
 import os, hashlib, json, secrets, time, threading, getpass, re
@@ -24,23 +24,59 @@ def provision(name,password):
     os.replace(tmp,account)
     sessions.clear()
 
+RIGHTS=('dashboard','scanner','watchlists','journal','paper')
+
+def users():
+    file=account.with_name('users.json')
+    return json.loads(file.read_text()) if file.exists() else {}
+
+def manage(d=None):
+    with lock:
+        records=users()
+        if d is not None:
+            name=d['name']
+            rights=d['rights']
+            if (not isinstance(name,str) or not re.fullmatch('[a-z0-9_.-]{2,32}',name)
+                or name==json.loads(account.read_text())['name'].lower()
+                or not isinstance(rights,list) or any(k not in RIGHTS for k in rights)
+                or type(d['enabled']) is not bool or not rights):raise ValueError()
+            if d['action']=='create':
+                if name in records or len(records)>=50:raise ValueError()
+                records[name]={}
+            elif d['action']!='update' or name not in records:raise ValueError()
+            password=d.get('password','')
+            if password or not records[name]:
+                if not isinstance(password,str) or not 15<=len(password)<=128:raise ValueError()
+                salt=secrets.token_hex(16)
+                records[name].update(salt=salt,digest=derive(password,salt))
+            records[name].update(rights=sorted(set(rights)),enabled=d['enabled'])
+            import tempfile
+            with tempfile.NamedTemporaryFile(mode='w',dir=account.parent,delete=False) as tmp:
+                json.dump(records,tmp)
+            os.replace(tmp.name,account.with_name('users.json'))
+            for token,entry in list(sessions.items()):
+                if entry[1]==name:del sessions[token]
+        return [dict(name=n,rights=u['rights'],enabled=u['enabled']) for n,u in records.items()]
+
 def login(name,password):
     if not isinstance(name,str) or not isinstance(password,str) or len(password)>128:return None
     with lock:
         now=time.monotonic()
-        attempts[:]=[t for t in attempts if now-t<60]
-        if len(attempts)>=5:raise TimeoutError()
-        attempts.append(now)
+        attempts[:]=[(t,u) for t,u in attempts if now-t<60]
+        if len(attempts)>=50 or sum(u==name for t,u in attempts)>=5:raise TimeoutError()
+        attempts.append((now,name))
         if not account.exists():return None
         user=json.loads(account.read_text())
-        if not secrets.compare_digest(derive(password,user['salt']),user['digest']) or user['name']!=name:
+        admin=user['name']==name
+        if not admin:user=users().get(name)
+        if not user or not user.get('enabled',True) or not secrets.compare_digest(derive(password,user['salt']),user['digest']):
             return None
-        attempts.clear()
+        attempts.pop()
         for token,exp in list(sessions.items()):
-            if exp<=now:del sessions[token]
-        if len(sessions)>=8:sessions.pop(next(iter(sessions)))
+            if exp[0]<=now:del sessions[token]
+        if len(sessions)>=128:sessions.pop(next(iter(sessions)))
         token=secrets.token_urlsafe(32)
-        sessions[token]=now+TTL
+        sessions[token]=(now+TTL,name,('admin',*RIGHTS) if admin else tuple(user['rights']))
         return token
 
 def session(header,logout=False):
@@ -49,7 +85,7 @@ def session(header,logout=False):
     except (CookieError,KeyError,ValueError):return False
     with lock:
         expiry=sessions.pop(token,0) if logout else sessions.get(token,0)
-        return expiry>time.monotonic()
+        return expiry[2] if expiry and expiry[0]>time.monotonic() else ()
 
 if __name__=='__main__':
     print('Create the private Pulse portal login. This is separate from Ubuntu and Kite.')

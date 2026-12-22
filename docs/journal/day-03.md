@@ -31,3 +31,7 @@ The staged Ubuntu batch returned 50 recent public quotes before 12:05 IST. No st
 ## Scanner follow-up · v0.5.1
 
 At 11:55 IST all 50 quotes were recent but none had enough completed candles. Added a warm-up explanation, quote counts and a reset for empty filters. The ranking rules remain unchanged.
+
+## Team access · v0.6.0
+
+Added the same login and permission-aware interface for PC and Wi-Fi, replacing the public HTTP launcher. Tested delegated account changes, paper versus live restrictions, revoked sessions and relay origin checks. See the README for certificate setup and shared account boundaries.

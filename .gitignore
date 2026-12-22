@@ -12,6 +12,8 @@ __pycache__/
 *.sqlite*
 pulse.json
 owner.json
+users.json
+*.crt
 snapshot.js
 mobile.local.json
 *.tar.gz

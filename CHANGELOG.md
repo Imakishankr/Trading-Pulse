@@ -1,5 +1,9 @@
 # Pulse release history
 
+## 0.6.0 — 22 December 2026
+
+- Added the shared HTTPS Wi-Fi portal, owner-managed accounts, immediate session revocation and five independent grants. Live trading remains owner-only.
+
 ## 0.5.1 — 22 December 2026
 
 - Show scanner coverage, warm-up progress, reasons for empty rankings and a clear filters action. Refresh watchlist destinations after list changes.

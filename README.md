@@ -1,8 +1,8 @@
 # Trading Pulse
 
-Trading Pulse is a single-user dashboard for following NSE and BSE stocks and testing a price breakout strategy. It runs on Ubuntu Server inside VMware Workstation. You can manage a paper strategy from your desktop and view public charts from a phone on your local network.
+Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists, a paper journal and a single strategy slot.
 
-**[v0.5.1 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.5.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Release history](CHANGELOG.md)
+**[v0.6.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.6.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Release history](CHANGELOG.md)
 
 ## What you can do
 
@@ -12,7 +12,7 @@ Trading Pulse is a single-user dashboard for following NSE and BSE stocks and te
 | Stock scanner | Ranked NSE signals, volume and watchlist shortcuts | [Private scanner](http://127.0.0.1:8771/#scanner) |
 | System health | Service uptime, strategy heartbeat and index feed checks | [Health monitor](http://127.0.0.1:8771/#system) |
 | Strategy desk | Entry band, share quantity, stop, target, position and event history | [Desktop](http://127.0.0.1:8771/) through the SSH tunnel |
-| Market charts | NSE and BSE prices with separate timestamps, volume, candles, EMA, RSI and MACD | [Desktop charts](http://127.0.0.1:8771/charts) or the read-only mobile relay |
+| Market charts | NSE and BSE prices with separate timestamps, volume, candles, EMA, RSI and MACD | [Desktop charts](http://127.0.0.1:8771/charts) or the authenticated Wi-Fi portal |
 | Daily backtest | Historical simulated trades, profit and loss, and win rate using daily signals | Below the chart |
 
 **Start in public paper mode.** No broker login is needed. Public prices come from Yahoo Finance and can be delayed. If a quote is cached or more than 30 seconds old, the public strategy pauses simulated fills. The daily backtest never sends orders.
@@ -25,7 +25,7 @@ See [Dashboard guide and test plan](docs/dashboard.md) for quote timing, P&L def
 
 1. The Ubuntu service runs the strategy loop and serves the private dashboard on the VM's loopback port 8770. Its state survives a service restart.
 2. The Windows host forwards local port 8771 to the VM over SSH. The desktop browser uses this tunnel.
-3. The mobile relay on Windows serves only the public overview, charts, scripts and price requests on port 8780. Closing the tunnel interrupts mobile access. The Ubuntu service continues running.
+3. Windows serves the signed-in portal over HTTPS on the configured LAN address. The SSH tunnel must stay running.
 4. The optional private Model Context Protocol (MCP) bridge connects the strategy service to Kite Connect. Public paper mode skips broker calls.
 
 | If you want to change… | Start with |
@@ -34,7 +34,7 @@ See [Dashboard guide and test plan](docs/dashboard.md) for quote timing, P&L def
 | Charts and quote display | [index.html](index.html) and [prices.js](prices.js) |
 | Strategy form, execution rules or saved state | [desk.html](desk.html) and [server.py](server.py) |
 | Broker login and order handling | [login.py](login.py) and [bridge.py](bridge.py) |
-| Mobile access restrictions | [mobile_charts.py](mobile_charts.py) |
+| Mobile access restrictions | [wifi.py](wifi.py) |
 | Installation, upgrades or release archives | [install.sh](install.sh), [upgrade.sh](upgrade.sh) and [release.py](release.py) |
 
 ## Where to start
@@ -42,7 +42,7 @@ See [Dashboard guide and test plan](docs/dashboard.md) for quote timing, P&L def
 - **Restore the Windows connection** - Use the [deployment record and Windows profile](deployment/README.md).
 
 - **First installation** — Follow [VMware deployment](#vmware-deployment), then [practice with a paper strategy](#practice-first).
-- **Phone access** — Follow [read-only mobile access](#read-only-mobile-access).
+- **Phone access** — Follow [Wi-Fi setup](#wi-fi-and-local-pc).
 - **Development** — Run the [tests and package build](#development-and-packaging). Record each working day's results in the [project journal](docs/journal/README.md). Use the [changelog](CHANGELOG.md) for shipped versions.
 
 ## VMware deployment
@@ -51,13 +51,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.5.1.tar.gz user@VM_IP:
+    scp pulse-0.6.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.5.1.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.6.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -70,28 +70,25 @@ From Windows keep this tunnel open and browse http://127.0.0.1:8771. Closing SSH
 
     ssh -N -L 8771:127.0.0.1:8770 user@VM_IP
 
-## Shared viewing on Wi-Fi and PC
+## Users and permissions
 
-Use the same Windows LAN URL on a phone, tablet or PC connected to the allowed subnet. The examples below use a documentation address. Replace it with the Windows host address from mobile.local.json. Bookmark the root for the overview or /charts for direct chart access.
+The original console owner is the only administrator. Open **Users & permissions**, select **New user**, enter a unique lowercase username and a 15–128 character passphrase, choose permissions and save. Select an existing account to change permissions, reset its password or disable it. Saving invalidates its sessions. User records are stored in users.json beside owner.json, outside the release archive.
 
-| Address | Access |
+| Permission | Access |
 | --- | --- |
-| http://192.0.2.10:8780/ | Read-only dashboard with benchmark charts, sector map, breadth, movers and quote timestamps |
-| http://192.0.2.10:8780/charts | Read-only stock charts and indicator previews |
-| http://127.0.0.1:8771/view | Same public view over the PC tunnel |
-| http://127.0.0.1:8771/ | Owner login on the host PC for paper trading, saved lists, journal and service health |
+| Dashboard | Market overview and system health |
+| Scanner | Ranked NSE results |
+| Watchlists | Read and modify shared lists |
+| Journal | Read the shared paper journal |
+| Paper | Start or stop a shared public-price simulation, including another user’s simulation |
 
-With v0.4.1 or newer on Ubuntu, both dashboards use one VM snapshot. If Ubuntu is still on v0.4.0, the Windows relay uses the same dashboard code with its own public quote cache. Prices may be sampled a few seconds apart. In that case use the LAN address on the PC too, since port 8771 does not yet serve /view. The SSH tunnel is required in both cases. Select a mover on the shared dashboard to open its NSE chart. Use Market overview to return. The theme is remembered per browser. The Wi-Fi view uses HTTP and has no login. Anyone on the allowed network can view public prices. Never send credentials through port 8780 or forward it to the internet.
+Every signed-in account has stock charts. Only the owner can manage users, use Kite or control live orders. The owner retains the original live lock. There is no isolated balance per user.
 
-For an upgrade, update the VM package and the Windows checkout together, then restart the Windows relay once. Keep the tunnel running. Verify the Wi-Fi homepage shows Market overview and confirm /state and /portfolio return 404.
+## Wi-Fi and local PC
 
-## Read-only mobile access
+Keep the loopback SSH tunnel open and use http://127.0.0.1:8771 on the host. On Windows, set mobile.local.json to the host address and trusted subnet, for example `{"host":"192.0.2.10","subnet":"192.0.2.0/24"}`. Allow TCP 8780 only for this program and subnet. Never forward it to the internet.
 
-Use local port 8771 for the SSH tunnel. On the Windows host, create mobile.local.json alongside mobile_charts.py. Replace these documentation addresses with your actual LAN address and subnet.
-
-    {"host":"192.0.2.10","subnet":"192.0.2.0/24"}
-
-Run python mobile_charts.py. Allow TCP port 8780 only for that local address, program and trusted subnet. Browse http://192.0.2.10:8780 on the phone using the actual host address. All devices on that subnet can read public charts over HTTP. Keep the private desk behind SSH. Without a configuration file the relay binds only to loopback.
+Run python wifi_cert.py with cryptography installed once, then python wifi.py. Use https://192.0.2.10:8780 with your own IP. The self-signed server certificate lasts 180 days. Verify the SHA-256 fingerprint against the host and configure device trust before signing in. Share only the public portal.crt from the Windows LocalAppData PulseTLS folder. Never share portal.key. If a device cannot trust a self-signed leaf, use a trusted LAN certificate with the correct IP and matching key. Retire the old HTTP relay before starting HTTPS.
 
 ## Day 3 scanner
 
@@ -113,7 +110,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.5.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.6.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 
@@ -161,7 +158,7 @@ All selected votes must agree. Neutral, missing or conflicting votes give Wait. 
 1. Compare the example price levels. The reference entry uses the last price, rounded to paise. The buy limit adds 0.1% rounded up. Stop options are 1.5 times Wilder ATR(14) below entry, the last five completed bars' low, or 1% below entry. These are simulation assumptions.
 2. Pick a target at 1, 1.5, 2 or 3 times the distance between the limit and stop, added to the limit. For example, a ₹100 entry, ₹100.10 limit and ₹99 stop give a ₹102.30 target at 2 times risk.
 3. Choose **Apply to paper ticket**, review or edit the fixed prices and quantity, then choose **Start strategy**. The engine checks the selected rules again on every eligible sample. A buy also requires a price inside the band. A stop, target or time exit still works without a sell vote when a fresh sample is available.
-4. Changing the preview does not modify a running strategy. Review the position card for its saved rules. Clear the indicator plan for manual price-band mode. The mobile panel is read-only.
+4. Changing the preview does not modify a running strategy. Review the position card for its saved rules. Clear the indicator plan for manual price-band mode. Mobile controls follow the signed-in account permissions.
 
 The EMA, RSI and MACD calculations start with the session's available bars. Quotes may have gaps. VWAP uses typical candle price times volume. Indicator values can differ from a broker chart that carries previous sessions forward. See [indicator calculations](indicators.py) and [paper tests](test_indicators.py).
 

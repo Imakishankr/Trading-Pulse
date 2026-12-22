@@ -60,6 +60,12 @@ class Web(Handler):
         self.wfile.write(body)
     def do_GET(self):
         if not self.valid():return self.send_error(403)
+        rights=owner.session(self.headers.get('Cookie','')) or ()
+        admin='admin' in rights
+        if self.headers.get('X-Wifi') and not rights and self.path!='/':return self.reply(401)
+        if self.path=='/users':
+            if not admin:return self.reply(403)
+            return self.reply(200,json.dumps(owner.manage()).encode())
         if self.path=='/view':
             return self.reply(200,page(True),'text/html')
         if self.path=='/view/data':
@@ -72,10 +78,12 @@ class Web(Handler):
             return self.reply(200,(root/('dashboard.css' if css else 'dashboard.js')).read_bytes(),
                               'text/css' if css else 'text/javascript')
         if self.path in ('/','/state','/portfolio','/scanner','/scanner.js','/portal.js','/overview','/dashboard.js','/dashboard.css') or self.path.startswith('/replay/'):
-            signed=owner.session(self.headers.get('Cookie',''))
+            signed=rights
             if self.path=='/':
-                return self.reply(200,page() if signed else (root/'signin.html').read_bytes(),'text/html')
+                return self.reply(200,page().replace(b'<!--rights-->',b'<script>window.rights='+json.dumps(rights).encode()+b'</script>') if signed else (root/'signin.html').read_bytes(),'text/html')
             if not signed:return self.reply(401)
+            if self.path in ('/scanner','/scanner.js') and 'scanner' not in rights:return self.reply(403)
+            if self.path=='/overview' and 'dashboard' not in rights:return self.reply(403)
             if self.path=='/scanner':
                 return self.reply(200,json.dumps(scanner.snapshot(),allow_nan=False).encode())
             if self.path=='/overview':
@@ -90,15 +98,21 @@ class Web(Handler):
             else:
                 with guard:
                     if self.path=='/portfolio':
-                        result=dict(lists=state.get('lists',portfolio.DEFAULT),journal=state.get('journal',[]))
+                        result=dict(lists=state.get('lists',portfolio.DEFAULT) if 'watchlists' in rights else {},
+                                    journal=state.get('journal',[]) if 'journal' in rights else [])
                     else:
                         result={k:v for k,v in state.items() if k not in ('lists','journal')}
                         result.update(cycleAge=None if last_cycle is None else int(time.monotonic()-last_cycle),paper=dashboard.paper_summary(state, datetime.now(ist)),armed=armed(),revision=state.get('revision',0))
+                        if not admin:
+                            if 'paper' not in rights or state.get('live') or not state.get('public'):
+                                result=dict(phase='Idle',enabled=False,revision=result['revision'],cycleAge=result['cycleAge'])
+                            result.update(armed=False,events=[],error='')
+                            if 'journal' not in rights:result.pop('paper',None)
             return self.reply(200,json.dumps(result).encode())
         if self.path=='/charts':self.path='/'
         super().do_GET()
     def do_POST(self):
-        if not self.valid() or self.path not in ('/login','/logout','/strategy','/watchlist') or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('X-Pulse')!='1':return self.send_error(403)
+        if not self.valid() or self.path not in ('/login','/logout','/strategy','/watchlist','/users') or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('X-Pulse')!='1':return self.send_error(403)
         try:
             n=int(self.headers['Content-Length'])
             if not 0<n<4096:raise ValueError()
@@ -110,13 +124,23 @@ class Web(Handler):
                 except TimeoutError:return self.reply(429)
                 if not token:return self.reply(401)
                 return self.reply(204,cookie=token)
-            if not owner.session(self.headers.get('Cookie',''),self.path=='/logout'):return self.reply(401)
+            rights=owner.session(self.headers.get('Cookie',''),self.path=='/logout')
+            if not rights:return self.reply(401)
+            if self.path=='/users':
+                if 'admin' not in rights:return self.reply(403)
+                return self.reply(200,json.dumps(owner.manage(d)).encode())
             if self.path=='/logout':return self.reply(204,cookie='')
             with guard:
                 if self.path=='/watchlist':
+                    if 'watchlists' not in rights:return self.reply(403)
                     lists=portfolio.change_list(state.get('lists',portfolio.DEFAULT),d)
                     commit(lists=lists,revision=state.get('revision',0)+1)
                     return self.reply(204)
+                if 'admin' not in rights:
+                    if 'paper' not in rights:return self.reply(403)
+                    if d.get('action')=='halt':
+                        if state.get('live') or not state.get('public'):return self.reply(403)
+                    elif d.get('mode')!='public':return self.reply(403)
                 if d.get('action')=='halt':
                     commit('Halt requested',enabled=False)
                 else:

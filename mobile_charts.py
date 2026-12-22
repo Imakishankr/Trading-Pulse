@@ -60,7 +60,5 @@ class Charts(BaseHTTPRequestHandler):
         finally:c.close()
 
 if __name__=='__main__':
-    with ThreadingHTTPServer((HOST,PORT),Charts) as srv:
-        srv.allowed=IPv4Network(settings.get('subnet','127.0.0.1/32'))
-        print(f'Public charts only at http://{HOST}:{PORT} for {srv.allowed}')
-        srv.serve_forever()
+    import runpy
+    runpy.run_module('wifi',run_name='__main__')

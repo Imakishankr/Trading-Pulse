@@ -25,6 +25,31 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         assert r.status==status,(url,r.status,status)
         c.close()
         return b
+    import wifi
+    with s.ThreadingHTTPServer(('127.0.0.1',0),wifi.Portal) as relay:
+        relay.allowed=wifi.IPv4Network('127.0.0.0/8')
+        relay.host='localhost:8780'
+        relay.upstream=http.server_port
+        threading.Thread(target=relay.serve_forever,daemon=True).start()
+        def remote(path,status,data=None,origin='https://localhost:8780',cookie=''):
+            c=HTTPConnection(*relay.server_address)
+            c.request('POST' if data else 'GET',path,json.dumps(data) if data else None,
+                      {'Host':relay.host,'Origin':origin,'X-Pulse':'1','Cookie':cookie})
+            response=c.getresponse()
+            response.read()
+            assert response.status==status,(path,response.status)
+            c.close()
+            return response.getheader('Set-Cookie')
+        remote('/charts',401)
+        remote('/login',403,{'x':1},'https://other.invalid')
+        remote('/view/data',404)
+        remote('/',200)
+        owner.provision('remote','temporary-only-test')
+        session=remote('/login',204,dict(name='remote',password='temporary-only-test'))
+        assert '; Secure' in session
+        remote('/users',200,cookie=session.split(';')[0])
+        relay.shutdown()
+        owner.account.unlink()
     assert b'Sign in' in call('/')
     viewer=call('/view')
     assert b'benchmarks' in viewer and b'Paper account' not in viewer and b'ticketBox' not in viewer
@@ -71,6 +96,37 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     row=json.loads(call('/portfolio'))['journal'][0]
     assert row['gross']==-12 and row['reason']=='stop' and row['multiple']==-1.5
     assert json.loads(s.statefile.read_text())['journal'][0]==row
+    admin=cookie
+    member=dict(name='member',password=secrets.token_urlsafe(20))
+    payload=dict(**member,rights=['scanner'],enabled=True,action='create')
+    assert member['password'].encode() not in call('/users',200,payload)
+    call('/users',400,dict(payload,name='tester'))
+    call('/users',400,dict(payload,name='bad',rights=['admin']))
+    call('/login',204,member)
+    guest=cookie
+    call('/users',403)
+    call('/users',403,payload)
+    call('/overview',403)
+    call('/strategy',403,cfg)
+    call('/watchlist',403,add)
+    assert json.loads(call('/portfolio'))==dict(lists={},journal=[])
+    assert 'config' not in json.loads(call('/state'))
+    cookie=admin
+    call('/users',200,dict(payload,action='update',rights=['paper']))
+    cookie=guest
+    call('/state',401)
+    call('/login',204,member)
+    call('/scanner',403)
+    call('/strategy',403,dict(cfg,mode='live'))
+    call('/strategy',204,cfg)
+    s.state['live']=True
+    call('/strategy',403,dict(action='halt'))
+    s.state['live']=False
+    call('/strategy',204,dict(action='halt'))
+    cookie=admin
+    call('/users',200,dict(payload,action='update',enabled=False))
+    call('/login',401,member)
+    owner.attempts.clear()
     token=cookie
     call('/logout',204,{})
     cookie=token
