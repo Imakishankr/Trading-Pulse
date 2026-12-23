@@ -20,3 +20,9 @@ Inspect a strategy to see its equity curve, gross and net results, average net p
 ## Verification
 
 Run python test_ui.py with Playwright and Chromium installed. The offline fixtures cover NSE and BSE, two viewport widths, next-open execution, forced exits, zero trades, costs, insufficient funds, range signals, drawdown, CSV and HTTPS refresh. The browser previously treated HTTPS as offline. The test intercepts requests so no broker or live market connection is needed.
+
+## Deployment outcome
+
+All ten local suites and [GitHub Actions](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51247929243) passed. The Ubuntu installer verified the archive checksum and upgraded the service to v0.7.0. The installed chart, desk and navigation files matched the package. The desktop chart served Strategy lab, and the Wi-Fi endpoint rejected a signed-out chart request. Authenticated use on a physical phone remains unverified.
+
+The public provider returned 250 daily rows each for RELIANCE.NS and TCS.BO, including the current day. Excluding that day and reserving 51 rows for indicator history and the initial signal left 198 test sessions for each listing.

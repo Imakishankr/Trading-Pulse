@@ -8,7 +8,7 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 
 **Day 3 deployed · v0.6.0** — The NIFTY 50 scanner and paper review are available on PC and trusted Wi-Fi devices. The owner manages [users and permissions](#users-and-permissions). See the [Day 3 checklist](docs/journal/day-03.md#deployment-checklist) for verification and remaining device checks.
 
-**Day 4 · Strategy lab** — Open [Strategy lab](http://127.0.0.1:8771/charts#lab) from the portal on PC or use the same menu on Wi-Fi. Choose the stock and exchange above the chart. Compare three long-only rules against buy and hold, change costs and export simulated trades. See the [method and limitations](docs/journal/day-04.md).
+**Day 4 deployed · Strategy lab** — Open [Strategy lab](http://127.0.0.1:8771/charts#lab) from the portal on PC or use the same menu on Wi-Fi. Choose the stock and exchange above the chart. Compare three long-only rules against buy and hold, change costs and export simulated trades. See the [method and limitations](docs/journal/day-04.md).
 
 ## What you can do
 
