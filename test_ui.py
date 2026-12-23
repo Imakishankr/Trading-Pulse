@@ -24,6 +24,24 @@ with sync_playwright() as pw:
         assert not errors,errors
         assert page.locator('#compareRows tr').count()==4
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        assert 'Support' in page.inner_text('#levels') and 'Resistance' in page.inner_text('#levels')
+        page.evaluate("""()=>{
+          const b=[0,10,11,4,11]
+          if(!candlePatterns(null,[0,10,15,9,9]).includes('Shooting star shape'))throw Error('star')
+          if(!candlePatterns([0,10,16,3,14],[1,14,15,5,9]).includes('Bearish engulfing'))throw Error('bear')
+          if(!candlePatterns([0,10,16,3,14],[1,14,15,5,9]).includes('Inside bar'))throw Error('inside')
+          if(candlePatterns(null,[0,10,10,10,10]).length)throw Error('flat')
+          if(!candlePatterns(null,b).includes('Hammer shape'))throw Error('hammer')
+          if(!candlePatterns(null,[0,10,12,9,10]).includes('Doji'))throw Error('doji')
+          if(!candlePatterns([0,11,12,8,9],[1,8,13,7,12]).includes('Bullish engulfing'))throw Error('engulfing')
+          study([...Array(20).fill(['d',10,12,9,10]),['z',10,50,1,20]])
+          if(!levels.textContent.includes('12.00')||!patternInfo.textContent.includes('Above resistance'))throw Error('levels')
+        }""")
+        page.select_option('#rankBy','dd')
+        assert 'lowest drawdown' in page.inner_text('#rankInfo')
+        page.select_option('#rankBy','win')
+        page.click('#compareRows button',timeout=3000)
+        assert page.locator('#compareRows tr').first.get_attribute('class')=='selected'
         page.select_option('#windowSize','63')
         assert '63 sessions' in page.inner_text('#sample')
         page.select_option('#mode',index=3)

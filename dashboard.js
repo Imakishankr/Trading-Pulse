@@ -11,17 +11,17 @@ const pad=n=>String(n).padStart(2,'0')
 let data=null, offset=0, selected=0, multiple=false, span=0, activeSector=0, busy=false, connected=false, feedError=false, timer
 const now=()=>Math.floor(Date.now()/1000)+offset
 const status=r=>!r.stamp?'Unavailable':(r.failed?'Cached · ':'')+ts(r.stamp,true)+' · '+(now()-r.stamp>30?'Delayed':'Recent')
-const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18l-7-5-7 5z','M4 7h16M4 17h16M9 4v6M15 14v6','M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4','M6 3h14v18H6z M3 7h5 M3 12h5 M3 17h5','M3 3v18h18 M6 16l5-7 4 3 6-8','M2 12h5l3-9 4 18 3-9h5','M3 9V3h6 M15 3h6v6 M3 15v6h6 M15 21h6v-6 M3 12h18','M3 20h18 M5 17V9 M12 17V4 M19 17v-5','M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M11 11v3h2v-3']
+const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18l-7-5-7 5z','M4 7h16M4 17h16M9 4v6M15 14v6','M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4','M6 3h14v18H6z M3 7h5 M3 12h5 M3 17h5','M3 3v18h18 M6 16l5-7 4 3 6-8','M2 12h5l3-9 4 18 3-9h5','M3 9V3h6 M15 3h6v6 M3 15v6h6 M15 21h6v-6 M3 12h18','M3 20h18 M5 17V9 M12 17V4 M19 17v-5','M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M11 11v3h2v-3','M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20h4']
 const links=[...document.querySelectorAll('#links a')]
 links.forEach((link,i)=>link.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'))
 function route(){
  if(viewer){plot();return}
  const requested=location.hash.slice(1)||'overview'
  const id=window.deskRoute?window.deskRoute(requested):requested
- const view=id==='positions'?'positions':id==='scanner'?'scanner':id==='system'?'system':id==='journal'?'ledger':['watch','ticketBox','strategyPanel'].includes(id)?'desk':'overview'
- for(const name of ['positions','scanner','system','ledger','desk','overview'])$(name).hidden=name!==view
+ const view=id==='alerts'?'alerts':id==='positions'?'positions':id==='scanner'?'scanner':id==='system'?'system':id==='journal'?'ledger':['watch','ticketBox','strategyPanel'].includes(id)?'desk':'overview'
+ for(const name of ['alerts','positions','scanner','system','ledger','desk','overview'])$(name).hidden=name!==view
  $('hours').hidden=view!=='desk'
- $('title').textContent=({positions:'My portfolio',scanner:'Stock scanner',overview:'Market overview',ledger:'Trade journal',desk:'Trading desk',system:'System health'})[view]
+ $('title').textContent=({alerts:'Market alerts',positions:'My portfolio',scanner:'Stock scanner',overview:'Market overview',ledger:'Trade journal',desk:'Trading desk',system:'System health'})[view]
  links.forEach(a=>a.classList.toggle('active',a.hash==='#'+id))
  if(view==='desk'&&id!=='watch')$(id).scrollIntoView()
  else window.scrollTo(0,0)
@@ -151,6 +151,24 @@ function render(){
   if(r.failed||now()-r.stamp>180)b.append(node('small',r.failed?'Cached / failed':'Delayed'))
   b.onclick=()=>{activeSector=i;describe()};return b
  }));describe()
+ const context=d.context
+ const mood=$('mood'),relative=$('relative')
+ if(mood&&relative){
+  const score=context?.score
+  mood.replaceChildren(node('strong',context?.label||'Waiting for coverage',tone(score)))
+  if(Number.isFinite(score)){
+   mood.append(node('span',(score>0?'+':'')+score+' / 100 · '+context.count+' recent','muted'))
+   const meter=document.createElement('meter')
+   meter.min=-100;meter.max=100;meter.value=score;meter.setAttribute('aria-label','Breadth score')
+   mood.append(meter)
+  }
+  relative.replaceChildren(...(context?.sectors||[]).map((r,i)=>{
+   const row=node('div','','flex')
+   row.append(node('span',(i+1)+' · '+r.name),node('small',pct(r.change)),node('b',(r.spread>0?'+':'')+fmt(r.spread),tone(r.spread)))
+   return row
+  }))
+  if(!relative.childElementCount)relative.textContent='Waiting for recent benchmark and sector quotes.'
+ }
  const n=d.advancing+d.declining+d.unchanged
  $('coverage').textContent=n+' / '+d.total+' NSE · ≤3 min at scan'
  const strip=node('div','','breadthbar')

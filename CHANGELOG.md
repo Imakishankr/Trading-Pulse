@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 1.0.0 — 23 December 2026
+
+- Added daily candlestick patterns, rolling support and resistance, and sortable strategy rankings.
+- Added sentiment from a 20-stock NSE sample and relative sector strength against NIFTY 50.
+- Added personal, server-evaluated price and indicator alerts with persisted one-shot triggers and in-app notifications.
+- Added owner-only session counts and a searchable activity history. Update the Windows HTTPS relay as well as Ubuntu.
+
 ## 0.9.0 — 23 December 2026
 
 - Added private paper portfolios, ₹1,00,000 starting capital, ten simultaneous paper trades per user, reserved buying power and risk, and per-position exits.

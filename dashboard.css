@@ -55,3 +55,12 @@ a,b,.good,.up{color:var(--mint)}a{text-decoration:none}.bad,.down{color:var(--re
 .holding{border:1px solid var(--line);background:var(--soft);padding:16px;border-radius:14px;overflow-wrap:anywhere}
 .holding .flex{flex-wrap:wrap;margin-bottom:8px}.holding p{margin:8px 0}
 #positions .flex{flex-wrap:wrap}#positions select{width:auto}
+
+#mood{display:grid;gap:9px;padding-top:12px}#mood strong{font-size:26px}#mood meter{width:100%}
+#relative .flex{padding:4px 0}#relative small{margin-left:auto}#relative b{min-width:68px;text-align:right}
+#alertForm{display:flex;flex-wrap:wrap;align-items:end;gap:14px}
+#alertForm label{display:grid;gap:6px;flex:1 1 148px;min-width:0}
+#alertForm input,#alertForm select{width:100%;min-width:0}
+.alertRow,.activityItem{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.alertRow button{margin-left:auto}#activityRows{max-height:230px;overflow:auto}#monitor{padding:12px 0}#monitor summary{color:var(--mint);cursor:pointer}
+#hitNotice{display:block;padding:12px;background:var(--soft);border-left:3px solid var(--mint);margin:8px 0}

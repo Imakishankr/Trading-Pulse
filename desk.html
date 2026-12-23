@@ -22,7 +22,7 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <aside id=rail>
 <div class=brand><svg width="33" height="33" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42e1b0"/><path d="M5 20H11L15 9L21 27L25 16H31" fill="none" stroke="#092524" stroke-width="3" stroke-linejoin="round"/></svg>Pulse</div>
 <nav id=links aria-label="Workspace">
-<a href="#overview">Dashboard</a><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Trade ticket</a><a href="#journal">Trade journal</a><a href="/charts" target="_blank" rel=noopener>Stock charts ↗</a><a href="#system">System health</a><a href="#scanner">Stock scanner</a><a href="/charts#lab" target="_blank" rel=noopener>Strategy lab ↗</a><a href="#positions">My portfolio</a>
+<a href="#overview">Dashboard</a><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Trade ticket</a><a href="#journal">Trade journal</a><a href="/charts" target="_blank" rel=noopener>Stock charts ↗</a><a href="#system">System health</a><a href="#scanner">Stock scanner</a><a href="/charts#lab" target="_blank" rel=noopener>Strategy lab ↗</a><a href="#positions">My portfolio</a><a href="#alerts">Market alerts</a>
 </nav>
 <div class=foot><a href="#system" id=health>Connecting…</a><small id=build>Trading Pulse</small></div>
 </aside>
@@ -31,6 +31,10 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <dialog id=usersBox style="background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;width:min(94vw,540px);padding:24px">
 <div class=flex><h2>Users &amp; permissions</h2><button id=closeUsers class=subtle>Close</button></div>
 <p>Superadmin retains user management and real orders. Each user has a private paper account. Disabling a user or removing Paper cancels pending paper entries and requests exits for open simulations.</p>
+<details id=monitor><summary>User activity</summary>
+<p class=muted>Latest 200 events · IST · Successful actions only. Sessions can remain valid after a browser closes.</p>
+<div id=sessionsInfo></div><label>Filter events<input id=activitySearch type=search placeholder="Username or action"></label>
+<div id=activityRows></div></details>
 <form id=userForm style="display:grid;gap:14px">
 <label>Account<select id=userPick></select></label>
 <label>Username<input id=userName required pattern="[a-z0-9_.\-]{2,32}" maxlength=32 placeholder="Lowercase letters, digits, . _ -"></label>
@@ -42,6 +46,7 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <header id=top><div><div class=kicker id=localTime>INDIA · IST</div><h1 id=title>Market overview</h1></div>
 <div class=tools><button hidden class="compact subtle" id=manageUsers>Users &amp; permissions</button><b id=armed></b><button class="compact subtle" id=theme>Light theme</button><button class="compact subtle" id=logout title="Signing out keeps strategies running">Sign out</button></div></header>
 <div id=warning role=status hidden></div>
+<a href="#alerts" id=hitNotice hidden role=status></a>
 <div id=riskAlert class=card hidden role=status aria-live=polite></div>
 <!--overview--><section class=card><div class=flex><h2>Paper account</h2><a href="#journal">Journal ↗</a></div><div class=metrics id=paper></div><div class=muted id=paperNote></div><a id=positionLink href="#ticketBox">View trade ticket →</a></section><!--end-overview--><div id=system hidden><section class=card><h2>Service monitor</h2><div id=engine class=muted></div><div class=metrics id=vitals></div><p class=muted>Checks the private HTTP service every four seconds. A successful response does not confirm broker connectivity. Signing out leaves running strategies active.</p></section>
 <section class=card><h2>Index feed status</h2><div id=feeds></div></section></div>
@@ -57,6 +62,20 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <p>Breakouts and breakdowns compare the last completed minute close with the previous 20 highs and lows. Volume compares with the same 20-minute average. Times are IST. Paper review opens the separate 1m Trend + RSI strategy. No orders are sent.</p></details>
 <div id=scanMsg role=status></div></section>
 <div id=scanRows></div></div>
+<div id=alerts hidden>
+<section class=card><h2>New market alert</h2>
+<p>One notification on the first qualifying sample. Alerts run on Ubuntu even when you sign out. They never place orders.</p>
+<form id=alertForm>
+<label>Exchange<select id=alertExchange><option value=NS>NSE</option><option value=BO>BSE</option></select></label>
+<label>Ticker<input id=alertTicker required maxlength=20 placeholder="RELIANCE" autocomplete=off></label>
+<label>Measure<select id=alertField><option value=price>Price ₹</option><option value=rsi>RSI 14</option><option value=ema>EMA 9 minus 21</option><option value=macd>MACD histogram</option><option value=vwap>VWAP ₹</option></select></label>
+<label>Condition<select id=alertOp><option value=gte>At or above</option><option value=lte>At or below</option></select></label>
+<label>Threshold<input type=number step=any id=alertThreshold required placeholder="Enter value"></label>
+<button id=createAlert>Add alert</button></form>
+<p class=muted>Regular IST market hours · Recent public quotes only · Indicators use completed 1-minute candles. Missing or delayed data can prevent a trigger.</p>
+<p id=alertFeedback role=status></p></section>
+<section class=card><h2 id=alertHeading>My alerts</h2><div id=ruleList></div></section>
+</div>
 <div id=positions hidden>
 <section class=card><div class=flex><h2>Virtual account</h2><a href="#ticketBox">New paper trade →</a></div>
 <div id=capitalStats class=metrics></div><p id=accountNote class=muted></p>
@@ -267,7 +286,7 @@ window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()}
 if(window.rights){
  const can=k=>rights.includes(k)
  const map={overview:'dashboard',positions:'paper',system:'dashboard',scanner:'scanner',watch:'watchlists',journal:'journal',ticketBox:'paper',strategyPanel:'paper'}
- const allowed=id=>can(map[id])
+ const allowed=id=>id==='alerts'||can(map[id])
  for(const link of document.querySelectorAll('#links a'))if(link.getAttribute('href').startsWith('#')&&!allowed(link.hash.slice(1)))link.hidden=true
  window.deskRoute=id=>allowed(id)?id:Object.keys(map).find(allowed)
  el('health').hidden=!can('dashboard')

@@ -10,10 +10,11 @@ Each entry records one working day. It explains what changed, why we made those 
 | [Day 4](day-04.md) | 23 December 2026 | Built Strategy lab and fixed HTTPS chart refresh. |
 | [Day 5](day-05.md) | 23 December 2026 | Added shared paper risk controls, trailing stops and in-app alerts. |
 | [Day 6](day-06.md) | 23 December 2026 | Added independent portfolios, concurrent simulations, per-trade controls and personal reporting. |
+| [Day 7](day-07.md) | 23 December 2026 | Built v1.0.0 market analysis, private alerts, strategy rankings and owner activity monitoring. |
 
 ## Add the next entry
 
-1. Copy [the entry template](template.md) to day-07.md for the next working day. Continue in sequence.
+1. Copy [the entry template](template.md) to day-08.md for the next working day. Continue in sequence.
 2. Record the date and link the relevant commits, pull requests or issues. Distinguish changes tested locally from changes installed on the VM.
 3. Add a row to the table above and commit the entry with the work it describes.
 4. Keep account identifiers, credentials, network addresses and raw trading records out of the journal.

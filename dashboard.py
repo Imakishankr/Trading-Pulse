@@ -9,6 +9,7 @@ import math
 import threading
 import time
 
+from intelligence import market_context
 from market import IST, public_quote, positive
 
 BENCHMARKS = {'NIFTY 50': '^NSEI', 'NIFTY Bank': '^NSEBANK', 'SENSEX': '^BSESN'}
@@ -120,7 +121,8 @@ def overview():
             last_start = now
             threading.Thread(target=refresh, daemon=True).start()
         data, loading, finished = samples.copy(), busy, last_finish
-    return dict(summarize(data,now), loading=loading, finished=finished, now=now,
+    report=summarize(data,now)
+    return dict(report,context=market_context(report), loading=loading, finished=finished, now=now,
                 schedule=schedule(datetime.fromtimestamp(now,IST)), version=VERSION,
                 uptime=int(time.monotonic()-started), sources=len(SYMBOLS))
 

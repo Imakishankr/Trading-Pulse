@@ -25,11 +25,11 @@ PY
 cmp requirements.txt /opt/pulse/requirements.txt || { echo 'Dependency change requires a reviewed install'; exit 1; }
 cmp pulse.service /etc/systemd/system/pulse.service || { echo 'Service change requires a reviewed install'; exit 1; }
 backup=$(mktemp -d /opt/pulse-backup-XXXXXX)
-for f in VERSION overview.html viewer.html scanner.py scanner.js dashboard.py dashboard.js dashboard.css owner.py portfolio.py portal.js signin.html indicators.py market.py panel.js prices.js app.py server.py desk.html index.html bridge.py login.py; do
+for f in VERSION overview.html viewer.html intelligence.py scanner.py scanner.js dashboard.py dashboard.js dashboard.css owner.py portfolio.py portal.js signin.html indicators.py market.py panel.js prices.js app.py server.py desk.html index.html bridge.py login.py; do
     if test -f "/opt/pulse/$f"; then cp "/opt/pulse/$f" "$backup/"; fi
 done
 echo "Backup $backup"
-install -m 644 VERSION overview.html viewer.html scanner.py scanner.js dashboard.py dashboard.js dashboard.css owner.py portfolio.py portal.js signin.html indicators.py bridge.py login.py market.py panel.js prices.js app.py server.py desk.html index.html /opt/pulse/
+install -m 644 VERSION overview.html viewer.html intelligence.py scanner.py scanner.js dashboard.py dashboard.js dashboard.css owner.py portfolio.py portal.js signin.html indicators.py bridge.py login.py market.py panel.js prices.js app.py server.py desk.html index.html /opt/pulse/
 systemctl restart pulse
 sleep 5
 systemctl is-active pulse

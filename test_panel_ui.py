@@ -7,7 +7,7 @@ before,content=template.split('<!--overview-->')
 summary,after=content.split('<!--end-overview-->')
 html=(before+read('overview.html').replace('<!--summary-->',summary)+after).replace('<script src="/prices.js"></script>',"""<script>
 window.onerror=(m,u,l)=>document.title='ERROR '+m+' '+l;
-window.fetch=async path=>({ok:true,json:async()=>path==='/portfolio'?{lists:{Core:['NSE:RELIANCE']},journal:[]}:path==='/state'?{phase:'Idle',events:[],armed:false,risk:{day:'2026-12-23',cap:500,remaining:500,used:0}}:
+window.fetch=async path=>({ok:true,json:async()=>path==='/portfolio'?{lists:{Core:['NSE:RELIANCE']},journal:[]}:path==='/state'?{phase:'Idle',events:[],activity:[{actor:'tester',event:'Signed in',time:'2026-12-23T10:00:00'}],sessions:{tester:1},armed:false,risk:{day:'2026-12-23',cap:500,remaining:500,used:0}}:
 {symbol:path.split('/').pop(),price:100,previous:99,stamp:10000,serverTime:10000,day:'2026-12-21',
 analysis:{current:true,closed:'09:59',count:45,values:{ema:[100,99],rsi:58,macd:0.1,vwap:99.7},votes:{ema:1,rsi:1,macd:1,vwap:1},atr:1,low:98}}})
 </script><script>"""+read('prices.js')+'\n'+read('panel.js')+'</script>')
@@ -17,7 +17,7 @@ html=html.replace('<script src="/scanner.js"></script>', '<script>'+read('scanne
 fixture="""<script>
 const orig=window.fetch
 const row={name:'Index',price:103,previous:100,pct:3,stamp:10000,points:[[9500,101],[9600,99],[10000,103]]}
-window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({indices:[row,{...row,name:'Bank'},{...row,name:'Sensex'}],sectors:Array(6).fill(row),now:10000,finished:10000,schedule:{inside:true,until:12000},version:'test',sources:28,loaded:28,failures:0,advancing:1,declining:0,unchanged:0,total:20,symbols:['TCS'],gainers:[{...row,name:'TCS'}],losers:[],uptime:50})}:orig(p)
+window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({context:{score:60,label:'Positive',count:20,sectors:[{name:'IT',change:3,spread:1}]},indices:[row,{...row,name:'Bank'},{...row,name:'Sensex'}],sectors:Array(6).fill(row),now:10000,finished:10000,schedule:{inside:true,until:12000},version:'test',sources:28,loaded:28,failures:0,advancing:1,declining:0,unchanged:0,total:20,symbols:['TCS'],gainers:[{...row,name:'TCS'}],losers:[],uptime:50})}:orig(p)
 </script>"""
 html=html.replace('<script src="/dashboard.js"></script>',fixture+'<script>'+read('dashboard.js')+'</script>')
 html+="""<script>
@@ -81,7 +81,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.evaluate("window.realFetch=window.fetch;window.fetch=async(p,o)=>({ok:true,json:async()=>[]})")
         page.click('#manageUsers',timeout=3000)
         assert page.locator('#grants input').count()==5
+        page.click('#monitor summary')
+        assert 'tester' in page.inner_text('#activityRows')
         page.click('#closeUsers')
+        assert 'Positive' in page.locator('#mood').text_content()
+        assert 'IT' in page.locator('#relative').text_content()
         page.evaluate("window.fetch=window.realFetch")
         page.evaluate("""()=>{
          const old=window.fetch
@@ -157,6 +161,24 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
             page.click('#exportJournal',timeout=3000)
         csv=download.value.path().read_text(encoding='utf8')
         assert 'NSE:INFY' in csv and 'first123' in csv
+        page.evaluate("""()=>{
+          location.hash='alerts'
+          const old=window.fetch
+          window.fetch=async (url,opts)=>{
+           if(url==='/alerts'){window.alertData=JSON.parse(opts.body);return {ok:true,status:204}}
+           if(url==='/state')return {ok:true,json:async()=>({events:[],phase:'Idle',marketAlerts:window.alertData?.action==='create'?[{...window.alertData,id:'xyz',value:40,fired:'2026-12-23T10:00:00'}]:[]})}
+           return old(url,opts)
+          }
+        }""")
+        page.fill('#alertTicker','infy')
+        page.select_option('#alertField','rsi')
+        page.fill('#alertThreshold','35')
+        page.click('#createAlert')
+        page.wait_for_selector('#hitNotice',timeout=3000)
+        assert 'INFY.NS' in page.inner_text('#hitNotice')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.click('#ruleList button')
+        assert page.evaluate("alertData.id==='xyz'&&alertData.action==='remove'")
         assert not errors,errors
         page.close()
     browser.close()

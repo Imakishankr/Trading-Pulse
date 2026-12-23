@@ -2,6 +2,10 @@
 <div class=flex><div id=session>Checking schedule…</div><div class=tools><span class=muted id=feed>Loading quotes…</span><button id=reload class="subtle compact">Refresh</button></div></div>
 <div id=benchmarks class=three></div>
 <div class=split>
+<section class=card><h2>Market sentiment</h2><div id=mood></div><p class=muted>Advancers minus decliners as a percentage of recent quotes in the 20-stock NSE sample. At least 10 required. Positive from +20 and negative from −20.</p></section>
+<section class=card><div class=flex><h2>Sector strength</h2><small>vs NIFTY 50 · pp</small></div><div id=relative></div><small>Daily percentage-point spread · quotes up to three minutes old at scan</small></section>
+</div>
+<div class=split>
 <section class=card><div class=flex><h2 id=plotTitle>Index performance</h2><div class=tools><button id=focus class=compact>Focus</button><button id=compareIndex class="compact subtle">Compare %</button></div></div>
 <div class=tools id=zoom><button data-min="30">30m</button><button data-min="60">1h</button><button data-min="0" class=chosen>Session</button><span class=muted id=chartDate></span></div>
 <div id=plot></div><div class=muted id=cursor>Move across the chart to inspect prices.</div></section>

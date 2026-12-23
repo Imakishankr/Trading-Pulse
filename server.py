@@ -1,5 +1,5 @@
 import asyncio,os,math,secrets,copy
-import owner,portfolio,dashboard,scanner
+import owner,portfolio,dashboard,scanner,intelligence
 from app import *
 from market import paper_quote
 from indicators import RULES, agreement
@@ -9,6 +9,7 @@ statefile=Path(os.getenv('STATE_DIRECTORY','.'))/'pulse.json'
 state=json.loads(statefile.read_text()) if statefile.exists() else dict(phase='Idle',events=[],enabled=False)
 guard=threading.RLock()
 last_cycle=None
+alert_checks={}
 def commit(event='',**changes):
     with guard:save(event,changes)
 def save(event,changes):
@@ -18,6 +19,53 @@ def save(event,changes):
     tmp.write_text(json.dumps(new))
     os.replace(tmp,statefile)
     state.update(new)
+
+def activity(uid,event):
+    with guard:
+        item=dict(actor=uid,time=datetime.now(ist).isoformat(timespec='seconds'),event=event)
+        commit(activity=[item]+state.get('activity',[])[:199])
+
+
+async def check_alerts(clock=lambda:datetime.now(ist)):
+    now=clock()
+    if now.weekday()>4 or not '09:15'<=now.strftime('%H:%M')<'15:30':return
+    with guard:
+        pending={u:[r for r in rules if not r.get('fired')]
+                 for u,rules in state.get('marketAlerts',{}).items()}
+    symbols={r['symbol'] for rows in pending.values() for r in rows}
+    if not symbols:return
+    limit=asyncio.Semaphore(3)
+    async def quote(symbol):
+        async with limit:
+            try:return await asyncio.to_thread(public_quote,symbol)
+            except Exception:return None
+    async def run_symbol(symbol):
+        q=await quote(symbol)
+        with guard:
+            current=state.get('marketAlerts',{})
+            changed={}
+            for uid,rows in pending.items():
+                ids={r['id'] for r in rows if r['symbol']==symbol}
+                if not ids:continue
+                active=current.get(uid,[])
+                matching=[r for r in active if r['id'] in ids]
+                checked=clock()
+                for rule in matching:
+                    alert_checks[rule['id']]=dict(checked=checked.isoformat(timespec='seconds'),
+                        observed=intelligence.observed(rule,q,checked))
+                results=intelligence.evaluate_rules(matching,{symbol:q},checked)
+                hits={r['id']:r for r in results if r.get('fired')}
+                if hits:changed[uid]=[hits.get(r['id'],r) for r in active]
+            if changed:commit(marketAlerts={**current,**changed})
+    await asyncio.gather(*(run_symbol(symbol) for symbol in symbols))
+
+
+async def alert_loop():
+    while True:
+        try:await check_alerts()
+        except Exception:print('Market alert evaluation failed',flush=True)
+        await asyncio.sleep(30)
+
 
 def paise(amount):
     return round(amount*100)
@@ -147,6 +195,9 @@ def account_view(uid,rights,now):
         if state.get('live'):
             for k in ('phase','enabled','live','price','checked','config','error','fill','tag'):
                 if k in state:result[k]=state[k]
+    result['marketAlerts']=[dict(rule,**alert_checks.get(rule['id'],{}))
+                            for rule in state.get('marketAlerts',{}).get(uid,[])]
+    if admin:result.update(activity=state.get('activity',[]),sessions=owner.session_counts())
     if 'paper' not in rights:return result
     risk=funds(book,str(now.date()))
     positions=[]
@@ -212,7 +263,7 @@ class Web(Handler):
             return self.reply(200,page(True),'text/html')
         if self.path=='/view/data':
             snap=dashboard.overview()
-            fields=('indices','sectors','total','advancing','declining','unchanged','gainers','losers',
+            fields=('context','indices','sectors','total','advancing','declining','unchanged','gainers','losers',
                     'symbols','failures','loaded','loading','finished','now','schedule')
             return self.reply(200,json.dumps({k:snap[k] for k in fields},allow_nan=False).encode())
         if self.path in ('/view/app.js','/view/app.css'):
@@ -248,7 +299,7 @@ class Web(Handler):
         if self.path=='/charts':self.path='/'
         super().do_GET()
     def do_POST(self):
-        if not self.valid() or self.path not in ('/login','/logout','/strategy','/watchlist','/users') or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('X-Pulse')!='1':return self.send_error(403)
+        if not self.valid() or self.path not in ('/alerts','/login','/logout','/strategy','/watchlist','/users') or self.headers.get('Origin')!='http://'+self.headers['Host'] or self.headers.get('X-Pulse')!='1':return self.send_error(403)
         try:
             n=int(self.headers['Content-Length'])
             if not 0<n<4096:raise ValueError()
@@ -259,6 +310,8 @@ class Web(Handler):
                 try:token=owner.login(d['name'],d['password'])
                 except TimeoutError:return self.reply(429)
                 if not token:return self.reply(401)
+                actor,_=owner.identity('pulse_session='+token)
+                activity(actor,'Signed in')
                 return self.reply(204,cookie=token)
             uid,rights=owner.identity(self.headers.get('Cookie',''),self.path=='/logout')
             if not rights:return self.reply(401)
@@ -273,14 +326,30 @@ class Web(Handler):
                             book['positions']={pid:dict(pos,enabled=False) for pid,pos in book['positions'].items()
                                                if pos['phase']=='Open'}
                             store_account(d['name'],book)
+                    if not d['enabled']:
+                        rules=state.get('marketAlerts',{})
+                        if d['name'] in rules:
+                            commit(marketAlerts={k:v for k,v in rules.items() if k!=d['name']})
+                            for rule in rules[d['name']]:alert_checks.pop(rule['id'],None)
+                    activity(uid,('Created ' if d['action']=='create' else 'Updated ' if d['enabled'] else 'Disabled ')+d['name'])
                 return self.reply(200,json.dumps(records).encode())
-            if self.path=='/logout':return self.reply(204,cookie='')
+            if self.path=='/logout':
+                activity(uid,'Signed out')
+                return self.reply(204,cookie='')
             with guard:
                 if owner.identity(self.headers.get('Cookie',''))!=(uid,rights):return self.reply(401)
+                if self.path=='/alerts':
+                    rules=state.get('marketAlerts',{})
+                    changed=intelligence.change(rules.get(uid,[]),d)
+                    commit(marketAlerts={**rules,uid:changed})
+                    if d['action']=='remove':alert_checks.pop(d['id'],None)
+                    activity(uid,'Created alert' if d['action']=='create' else 'Removed alert')
+                    return self.reply(204)
                 if self.path=='/watchlist':
                     if 'watchlists' not in rights:return self.reply(403)
                     lists=portfolio.change_list(state.get('lists',portfolio.DEFAULT),d)
                     commit(lists=lists,revision=state.get('revision',0)+1)
+                    activity(uid,'Edited watchlist')
                     return self.reply(204)
                 if d.get('action')=='dailyCap':
                     if 'admin' not in rights:return self.reply(403)
@@ -288,10 +357,12 @@ class Web(Handler):
                     if any(b.get('positions') for b in state.get('accounts',{}).values()):raise ValueError()
                     if not 1<=cap<=10000 or state['enabled'] or state['phase'] not in ('Idle','Closed','Waiting'):raise ValueError()
                     commit('Paper daily cap changed',dailyCap=cap)
+                    activity(uid,'Changed daily risk limit')
                     return self.reply(204)
                 if d.get('action')=='halt' and 'id' in d:
                     if 'paper' not in rights:return self.reply(403)
                     order_paper(uid,d,datetime.now(ist))
+                    activity(uid,'Requested paper halt')
                 elif d.get('action')=='halt':
                     if 'admin' not in rights or not state.get('live') or not d.get('tag') or d['tag']!=state.get('tag'):
                         return self.reply(403)
@@ -307,6 +378,7 @@ class Web(Handler):
                 else:
                     if 'paper' not in rights or (d.get('mode')!='public' and 'admin' not in rights):return self.reply(403)
                     order_paper(uid,d,datetime.now(ist))
+                    activity(uid,'Submitted paper strategy')
         except (KeyError,TypeError,ValueError,OverflowError):return self.send_error(400)
         self.send_response(204);self.end_headers()
 
@@ -489,6 +561,7 @@ async def run():
             value=result.content[0].text
             return json.loads(value) if name=='inspect_market' else value
         worker=asyncio.create_task(paper_loop(call))
+        alerts_worker=asyncio.create_task(alert_loop())
         while True:
             try:await tick(call,datetime.now(ist))
             except Exception:

@@ -13,6 +13,12 @@
 <div class=row style="margin:12px 0"><span id=price></span><b id=change></b><small id=date></small><nav id=ranges class=end></nav></div>
 <div class=row><small style="color:#7aaaff">━ EMA 9</small><small style="color:#ffc070">━ EMA 21</small><small><span id=interval>Daily candles</span> · Volume</small></div>
 <div id=info></div><canvas id=chart></canvas><small id=source></small></section>
+<style>#levels article{flex:1;min-width:100px}#levels b{display:block;font-size:18px;margin-top:5px}#candleStudy p{line-height:1.6}#compareRows button{background:transparent;padding:4px;color:var(--g)}</style><section id=candleStudy>
+<div class=row><h3>Candle patterns & levels</h3><small id=levelDate></small></div>
+<div class=row id=levels></div><p id=patternInfo></p>
+<details><summary>Recent patterns · 10 completed sessions</summary><div id=patternList></div>
+<p>Rolling levels use the previous 20 session lows and highs, excluding the candle under review. A close can break either level. Patterns describe candle geometry without trend confirmation.</p></details>
+</section>
 <div id=strategyPanel></div><div id=cards></div>
 <section id=lab>
 <style>
@@ -30,6 +36,8 @@
 </div>
 <p id=sample role=status></p>
 <div id=results>
+<div class=row><h3>Strategy ranking</h3><label>Rank by<select id=rankBy><option value=net>Net profit</option><option value=dd>Lowest drawdown</option><option value=win>Win rate</option></select></label></div>
+<p id=rankInfo></p>
 <div class=scroll><table><thead><tr><th>Strategy</th><th>Net ₹</th><th>Return</th><th>Max drawdown</th><th>Trades</th><th>Win rate</th><th>Costs ₹</th></tr></thead><tbody id=compareRows></tbody></table></div>
 <div class=row id=stats></div><svg id=curve viewBox="0 0 800 130" preserveAspectRatio=none role=img aria-label="Selected equity by session against starting cash"></svg>
 <small id=caption></small>
@@ -124,9 +132,47 @@ function replayDaily(b,v,start,{cash,units,fees,slip}){
  const wins=trades.filter(t=>t[6]>0).length
  return {curve,trades,dd,skips,gross,costs,net:balance-cash,balance,wins}
 }
+function candlePatterns(previous,bar){
+ const [,o,h,l,c]=bar,range=h-l,body=Math.abs(o-c)
+ if(range<=0)return []
+ const upper=h-Math.max(o,c),lower=Math.min(o,c)-l
+ const list=[]
+ if(body<=range*0.1)list.push('Doji')
+ else if(lower>=body*2&&upper<=body*0.5)list.push('Hammer shape')
+ else if(upper>=body*2&&lower<=body*0.5)list.push('Shooting star shape')
+ if(previous){
+  const a=previous[1],b=previous[4]
+  if(a>b&&c>o&&o<=b&&c>=a)list.push('Bullish engulfing')
+  if(a<b&&c<o&&o>=b&&c<=a)list.push('Bearish engulfing')
+  if(h<previous[2]&&l>previous[3])list.push('Inside bar')
+ }
+ return list
+}
+function study(b){
+ const last=b.at(-1),prior=b.slice(-21,-1)
+ $('levels').replaceChildren();$('patternList').replaceChildren()
+ $('levelDate').textContent=last?last[0]+' · Daily · Today excluded':''
+ if(prior.length<20){$('patternInfo').textContent='Waiting for 21 completed sessions.';return}
+ const low=Math.min(...prior.map(x=>x[3])),high=Math.max(...prior.map(x=>x[2]))
+ const c=last[4],position=c>high?'Above resistance':c<low?'Below support':'Inside range'
+ for(const [label,v] of [['Support',low],['Close',c],['Resistance',high]]){
+  const block=document.createElement('article'),title=document.createElement('small'),value=document.createElement('b')
+  title.textContent=label;value.textContent='₹'+fmt(v);block.append(title,value);$('levels').append(block)
+ }
+ $('patternInfo').textContent=position+' · '+(candlePatterns(b.at(-2),last).join(' · ')||'No pattern detected')
+ for(let i=b.length-1;i>=b.length-10;i--){
+  const patterns=candlePatterns(b[i-1],b[i])
+  if(patterns.length){
+   const row=document.createElement('p')
+   row.textContent=b[i][0]+' · '+patterns.join(' · ');$('patternList').append(row)
+  }
+ }
+ if(!$('patternList').childElementCount)$('patternList').textContent='No qualifying patterns.'
+}
 function simulate(b){
  const today=new Date(Date.now()+19800000).toISOString().slice(0,10)
  b=b.filter(row=>row[0]<today)
+ study(b)
  const start=Math.max(51,b.length-Number($('windowSize').value))
  const inputs=[...$('settings').querySelectorAll('input')]
  const valid=inputs.every(x=>x.checkValidity())&&b.length>start
@@ -145,9 +191,18 @@ function simulate(b){
   }
   return tr
  }
- $('compareRows').replaceChildren(...runs.map((x,i)=>{
+ const sort=$('rankBy').value
+ const metric=x=>sort==='dd'?-x.dd:sort==='win'?x.wins/x.trades.length:x.net
+ const order=runs.map((x,i)=>({x,i})).sort((a,b)=>Number(!!b.x.trades.length)-Number(!!a.x.trades.length)||metric(b.x)-metric(a.x)||a.i-b.i)
+ const first=order[0]
+ $('rankInfo').textContent=first.x.trades.length?'First by '+$('rankBy').selectedOptions[0].text.toLowerCase()+' · '+names[first.i]+' · '+first.x.trades.length+' trades. Historical results only.':'No completed trades to rank.'
+ $('compareRows').replaceChildren(...order.map(({x,i},rank)=>{
   const n=x.trades.length
   const tr=row([names[i],fmt(x.net),pct(100*x.net/cash),x.dd.toFixed(2)+'%',n,n?(100*x.wins/n).toFixed(1)+'%':'—',fmt(x.costs)])
+  const inspect=document.createElement('button')
+  inspect.textContent=(n?(rank+1)+'. ':'— ')+names[i]
+  inspect.onclick=()=>{$('mode').selectedIndex=i;simulate(data[key].bars)}
+  tr.children[0].replaceChildren(inspect)
   tr.children[1].className=color(x.net)
   if(i===index)tr.className='selected'
   return tr
@@ -171,6 +226,7 @@ function simulate(b){
   link.download=key+'-'+index+'-'+b.at(-1)[0]+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  }
 }
+$('rankBy').onchange=()=>simulate(data[key].bars)
 $('settings').oninput=()=>simulate(data[key].bars)
 async function update(s){
  try{let res=await fetch('/quote/'+s,{signal:AbortSignal.timeout(18000)});if(!res.ok)throw Error()

@@ -41,6 +41,7 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
             c.close()
             return response.getheader('Set-Cookie')
         remote('/charts',401)
+        remote('/alerts',401,dict(action='create'))
         remote('/login',403,{'x':1},'https://other.invalid')
         remote('/view/data',404)
         remote('/',200)
@@ -106,6 +107,13 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     assert row['gross']==-12 and row['reason']=='stop' and row['multiple']==-1.5
     assert json.loads(s.statefile.read_text())['accounts']['@owner']['journal'][0]==row
     admin=cookie
+    rule=dict(action='create',symbol='TCS.NS',field='rsi',op='lte',threshold=35)
+    call('/alerts',204,rule)
+    call('/alerts',400,rule)
+    info=json.loads(call('/state'))
+    alert_id=info['marketAlerts'][0]['id']
+    assert info['sessions']['tester']==1 and info['activity'][0]['event']=='Created alert'
+    assert creds['password'] not in str(info['activity'])
     member=dict(name='member',password=secrets.token_urlsafe(20))
     payload=dict(**member,rights=['scanner'],enabled=True,action='create')
     assert member['password'].encode() not in call('/users',200,payload)
@@ -113,6 +121,10 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     call('/users',400,dict(payload,name='bad',rights=['admin']))
     call('/login',204,member)
     guest=cookie
+    public=json.loads(call('/state'))
+    assert not public['marketAlerts'] and 'activity' not in public and 'sessions' not in public
+    call('/alerts',400,dict(action='remove',id=alert_id))
+    call('/alerts',204,rule)
     call('/users',403)
     call('/users',403,payload)
     call('/overview',403)

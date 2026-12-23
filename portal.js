@@ -18,6 +18,59 @@
   if(!res.ok)throw Error('Request failed')
   return res.status===204?null:res.json()
  }
+ const fields={price:'Price ₹',rsi:'RSI 14',ema:'EMA spread',macd:'MACD histogram',vwap:'VWAP ₹'}
+ let previousRules='',audit=[]
+ function drawActivity(){
+  const query=el('activitySearch').value.trim().toLowerCase()
+  const rows=audit.filter(a=>(a.actor+' '+a.event).toLowerCase().includes(query))
+  el('activityRows').replaceChildren(...rows.map(a=>{
+   const item=node('div','','activityItem')
+   item.append(node('strong',a.actor==='@owner'?'Owner':a.actor),node('span',a.event),node('small',timeText(a.time),'muted'))
+   return item
+  }))
+  if(!rows.length)el('activityRows').textContent='No matching events.'
+ }
+ el('activitySearch').oninput=drawActivity
+ async function changeAlert(data){
+  const msg=el('alertFeedback')
+  el('createAlert').disabled=true
+  try{
+   await request('/alerts',data)
+   msg.textContent=data.action==='remove'?'Alert removed.':'Alert saved. Waiting for a qualifying sample.'
+   await refresh()
+  }catch{msg.textContent='Could not save. Check the ticker, threshold, duplicate rules and 20-alert limit.'}
+  finally{el('createAlert').disabled=false}
+ }
+ el('alertForm').onsubmit=e=>{
+  e.preventDefault()
+  changeAlert({action:'create',symbol:el('alertTicker').value.trim().toUpperCase()+'.'+el('alertExchange').value,
+   field:el('alertField').value,op:el('alertOp').value,threshold:el('alertThreshold').valueAsNumber})
+ }
+ function updateIntelligence(s){
+  if(s.activity){
+   const summary=Object.entries(s.sessions||{}).map(([user,n])=>user+' ('+n+')')
+   el('sessionsInfo').textContent='Valid sessions · '+(summary.join(', ')||'None')
+   if(JSON.stringify(s.activity)!==JSON.stringify(audit)){audit=s.activity;drawActivity()}
+  }
+  const rules=s.marketAlerts||[],signature=JSON.stringify(rules)
+  if(signature===previousRules)return
+  previousRules=signature
+  const fired=rules.filter(r=>r.fired).sort((a,b)=>b.fired.localeCompare(a.fired))
+  const notice=el('hitNotice')
+  notice.hidden=!fired.length
+  notice.textContent=fired.length?fired.length+' triggered · '+fired[0].symbol+' · '+fields[fired[0].field]+' '+fired[0].value+' · '+timeText(fired[0].fired)+' →':''
+  el('alertHeading').textContent='My alerts · '+rules.length+' / 20'
+  el('ruleList').replaceChildren(...[...fired,...rules.filter(r=>!r.fired)].map(r=>{
+   const box=node('div','','alertRow'),remove=node('button','Remove','subtle')
+   const latest=r.checked?(r.observed==null?'No usable sample':'Last value '+r.observed)+' · '+timeText(r.checked):'Awaiting first check'
+   box.append(node('strong',r.symbol),node('span',fields[r.field]+(r.op==='gte'?' ≥ ':' ≤ ')+r.threshold),
+    node('small',r.fired?'Triggered at '+r.value+' · '+timeText(r.fired):latest,r.fired?'up':'muted'),remove)
+   remove.onclick=()=>changeAlert({action:'remove',id:r.id})
+   return box
+  }))
+  if(!rules.length)el('ruleList').textContent='No alerts yet. Choose a ticker and threshold above.'
+ }
+ window.addEventListener('pulseState',e=>updateIntelligence(e.detail))
  el('logout').onclick=async()=>{
   try{await request('/logout',{});location.replace('/')}catch{el('watchMsg').textContent='Sign-out failed. Check your connection.'}
  }

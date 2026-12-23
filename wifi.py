@@ -7,7 +7,7 @@ import ssl, re, json, os
 
 ROOT=Path(__file__).resolve().parent
 GET=set('/ /users /state /overview /portfolio /scanner /scanner.js /dashboard.js /dashboard.css /portal.js /charts /snapshot.js /prices.js'.split())
-POST=set('/login /logout /strategy /watchlist /users'.split())
+POST=set('/alerts /login /logout /strategy /watchlist /users'.split())
 
 
 class Portal(BaseHTTPRequestHandler):

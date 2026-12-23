@@ -23,6 +23,7 @@ jobs:
           python test_server.py
           python test_risk.py
           python test_accounts.py
+          python test_intelligence.py
           python release.py
       - name: Offline browser checks
         run: |

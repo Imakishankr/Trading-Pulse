@@ -88,6 +88,13 @@ def identity(header,logout=False):
         if not expiry or expiry[0]<=time.monotonic():return None,()
         return ('@owner' if 'admin' in expiry[2] else expiry[1]),expiry[2]
 
+def session_counts():
+    from collections import Counter
+    with lock:
+        now=time.monotonic()
+        return dict(Counter(name for expiry,name,_ in sessions.values() if expiry>now))
+
+
 def session(header,logout=False):
     return identity(header,logout)[1]
 
