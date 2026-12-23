@@ -1,8 +1,8 @@
 # Trading Pulse
 
-Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists, a paper journal and a single strategy slot.
+Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
 
-**[v0.8.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.8.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Release history](CHANGELOG.md)
+**[v0.9.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.9.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
@@ -12,12 +12,15 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 
 **Day 5 · Paper risk controls** — Open [Trade ticket](http://127.0.0.1:8771/#ticketBox) with paper permission. Set a daily cap as owner, choose automatic share sizing or enter a quantity, and optionally set a trailing distance. See the [risk rules and test cases](docs/journal/day-05.md).
 
+**Day 6 · Independent paper portfolios** — Open [My portfolio](http://127.0.0.1:8771/#positions) or select it on the Wi-Fi portal. Each paper user starts with ₹1,00,000 in simulated cash. View equity, available cash, reservations and individual positions. See the [Day 6 guide](docs/journal/day-06.md) for settlement, migration and tests.
+
 ## What you can do
 
 | Screen | What it shows | Where to open it |
 | --- | --- | --- |
 | Dashboard | Benchmark charts, sector heatmap, sample movers, breadth and paper exposure | [Private overview](http://127.0.0.1:8771/#overview) |
 | Stock scanner | Ranked NSE signals, volume and watchlist shortcuts | [Private scanner](http://127.0.0.1:8771/#scanner) |
+| My portfolio | Personal cash, equity, win rate, active entries and individual exits | [Positions](http://127.0.0.1:8771/#positions) |
 | System health | Service uptime, strategy heartbeat and index feed checks | [Health monitor](http://127.0.0.1:8771/#system) |
 | Strategy desk | Entry band, share quantity, stop, target, position and event history | [Desktop](http://127.0.0.1:8771/) through the SSH tunnel |
 | Market charts | NSE and BSE prices with separate timestamps, volume, candles, EMA, RSI and MACD | [Desktop charts](http://127.0.0.1:8771/charts) or the authenticated Wi-Fi portal |
@@ -59,13 +62,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.8.0.tar.gz user@VM_IP:
+    scp pulse-0.9.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.8.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.9.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -87,10 +90,10 @@ The original console owner is the only administrator. Open **Users & permissions
 | Dashboard | Market overview and system health |
 | Scanner | Ranked NSE results |
 | Watchlists | Read and modify shared lists |
-| Journal | Read the shared paper journal |
-| Paper | Start or stop a shared public-price simulation, including another user’s simulation |
+| Journal | Read and export your own paper journal |
+| Paper | View your paper portfolio and manage your own public-price simulations |
 
-Every signed-in account has stock charts. Only the owner can manage users, use Kite or control live orders. The owner retains the original live lock. There is no isolated balance per user.
+Every signed-in account has stock charts. Only the owner can manage users, use Kite or control live orders. The owner retains the original live lock. Balances, risk usage, trades and alerts are private to the signed-in account. Disabling an account or removing Paper cancels its waiting orders and requests simulated exits for its open positions. The owner sets a common cap amount. Each account consumes that cap independently.
 
 ## Wi-Fi and local PC
 
@@ -110,6 +113,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
     python test_server.py
     python test_risk.py
+    python test_accounts.py
     python test_dashboard.py
     python test_scanner.py
     python test_portal.py
@@ -119,7 +123,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.8.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.9.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 
@@ -141,7 +145,7 @@ For local development run python owner.py before starting the service. The Ubunt
     sudo -u pulse env STATE_DIRECTORY=/var/lib/pulse /opt/pulse/env/bin/python /opt/pulse/owner.py
     sudo systemctl restart pulse
 
-Create up to eight watchlists with 20 distinct symbols each. Choose an exchange, enter the ticker and select **Save selected stock**. Select a tile to open that stock. Lists and the latest 500 completed paper trades persist in the VM state file and are excluded from source control.
+Create up to eight watchlists with 20 distinct symbols each. Choose an exchange, enter the ticker and select **Save selected stock**. Select a tile to open that stock. Shared lists and up to 500 completed paper trades per account persist in the VM state file and are excluded from source control.
 
 ## Entry and exit analysis
 
@@ -173,9 +177,9 @@ The EMA, RSI and MACD calculations start with the session's available bars. Quot
 
 ## Practice first
 
-Choose NSE:SYMBOL or BSE:SYMBOL using the exact Kite tradingsymbol. Enter quantity and prices in rupees on the correct tick grid. Start in paper mode. Public paper mode uses Yahoo Finance prices up to 30 seconds old, with no broker login. Older or cached quotes pause simulated fills. Kite paper and live modes require Kite quotes. One strategy is active at a time. Entries run on weekdays from 09:16 until 15:00 IST for the selected day. A trade within the configured band triggers a buy even if the first sample is already inside. No entry if price jumps over the limit. The sample must be at most 30 seconds old. No exchange holiday or special-session calendar is included.
+Choose NSE:SYMBOL or BSE:SYMBOL using the exact Kite tradingsymbol. Enter quantity and prices in rupees on the correct tick grid. Start in paper mode. Public paper mode uses Yahoo Finance prices up to 30 seconds old, with no broker login. Older or cached quotes pause simulated fills. Kite paper and live modes require Kite quotes. Each user can run ten simultaneous paper strategies, including multiple entries on the same symbol. Live trading retains one owner-only slot. Entries run on weekdays from 09:16 until 15:00 IST for the selected day. A trade within the configured band triggers a buy even if the first sample is already inside. No entry if price jumps over the limit. The sample must be at most 30 seconds old. No exchange holiday or special-session calendar is included.
 
-Paper fills use sampled prices without fees, liquidity or slippage. The target and stop are evaluated at each poll. Exits are requested from 15:10. A halt stops new entries and requests cancellation or exit during the next successful cycle. Check the activity log and Kite directly. A paper position awaiting quotes can remain open.
+Paper fills use sampled prices without fees, liquidity or slippage. The target and stop are evaluated at each poll. Exits are requested from 15:10. Select the individual trade in My portfolio to cancel a waiting entry or request a simulated exit. For live orders use the owner’s live controls and verify status directly in Kite. A paper position awaiting quotes can remain open.
 
 ## Live mode
 

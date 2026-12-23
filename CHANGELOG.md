@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 0.9.0 — 23 December 2026
+
+- Added private paper portfolios, ₹1,00,000 starting capital, ten simultaneous paper trades per user, reserved buying power and risk, and per-position exits.
+- Added an account summary, status filters, performance statistics and personal journal CSV exports.
+- Restricted historical shared paper records to the owner. Legacy history does not change starting capital. Existing watchlists remain shared.
+- Updated the upgrade safety check to detect active positions across accounts.
+
 ## 0.8.0 — 23 December 2026
 
 - Added shared paper loss accounting, an owner-managed daily cap and optional risk-based sizing.

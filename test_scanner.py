@@ -48,7 +48,7 @@ with patch.object(s,'SYMBOLS',['A','B','C']),patch.object(s,'public_quote',fake)
 guard=Path('upgrade.sh').read_text().split("<<'PY'")[1].split('\nPY')[0]
 guard=guard[guard.index('cancelled_paper'):]
 for changes,expected in [({},True),({'enabled':True},False),({'armed':True},False),
-                         ({'phase':'Open'},False),({'live':True},False),({'fill':100},False)]:
+                         ({'phase':'Open'},False),({'live':True},False),({'fill':100},False),({'accounts':{'user':{'positions':{'id':{}}}}},False)]:
     state=dict(phase='Waiting',enabled=False,armed=False,live=False)
     state.update(changes)
     try:exec(guard,{'s':state})

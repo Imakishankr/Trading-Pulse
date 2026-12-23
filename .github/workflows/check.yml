@@ -22,6 +22,7 @@ jobs:
           python test_mobile.py
           python test_server.py
           python test_risk.py
+          python test_accounts.py
           python release.py
       - name: Offline browser checks
         run: |

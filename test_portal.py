@@ -97,13 +97,14 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     call('/strategy',400,dict(cfg,trail=-1))
     call('/strategy',204,cfg)
     call('/strategy',400,dict(action='dailyCap',cap=100))
-    s.state['day']='2026-12-21'
+    admin_trade=json.loads(call('/state'))['positions'][0]['tag']
+    s.state['accounts']['@owner']['positions'][admin_trade]['day']='2026-12-21'
     for p,v in [(121,1),(115,0)]:
         with patch('server.paper_quote',return_value=dict(price=p,analysis=dict(current=True,votes={'breakout':v}))):
-            asyncio.run(s.tick(None,start+timedelta(minutes=55)))
+            asyncio.run(s.paper_cycle(None,lambda:start+timedelta(minutes=55)))
     row=json.loads(call('/portfolio'))['journal'][0]
     assert row['gross']==-12 and row['reason']=='stop' and row['multiple']==-1.5
-    assert json.loads(s.statefile.read_text())['journal'][0]==row
+    assert json.loads(s.statefile.read_text())['accounts']['@owner']['journal'][0]==row
     admin=cookie
     member=dict(name='member',password=secrets.token_urlsafe(20))
     payload=dict(**member,rights=['scanner'],enabled=True,action='create')
@@ -128,13 +129,41 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     call('/strategy',403,dict(action='dailyCap',cap=999))
     assert 'risk' in json.loads(call('/state'))
     call('/strategy',403,dict(cfg,mode='live'))
-    call('/strategy',204,cfg)
+    call('/strategy',204,dict(cfg,uid='@owner'))
+    member_id=json.loads(call('/state'))['positions'][0]['tag']
+    member_session=cookie
+    cookie=admin
+    assert not json.loads(call('/state'))['positions']
+    call('/strategy',400,dict(action='halt',id=member_id))
+    call('/strategy',204,dict(cfg,symbol='NSE:PRIVATE'))
+    owner_id=json.loads(call('/state'))['positions'][0]['tag']
+    cookie=member_session
+    assert b'PRIVATE' not in call('/state') and b'accounts' not in call('/state')
+    call('/strategy',400,dict(action='halt',id=owner_id))
     s.state['live']=True
     call('/strategy',403,dict(action='halt'))
     s.state['live']=False
-    call('/strategy',204,dict(action='halt'))
+    call('/strategy',204,dict(action='halt',id=member_id))
+    assert not json.loads(call('/state'))['positions']
+    cookie=admin
+    call('/users',200,dict(payload,action='update',rights=['paper','journal']))
+    call('/login',204,member)
+    assert json.loads(call('/portfolio'))['journal']==[]
+    call('/strategy',204,cfg)
+    ticket=json.loads(call('/state'))['positions'][0]['tag']
+    s.state['accounts']['member']['positions'][ticket]['day']='2026-12-21'
+    with patch('server.paper_quote',return_value=dict(price=121,analysis=dict(current=True,votes={'breakout':1}))):
+        asyncio.run(s.tick(None,start+timedelta(minutes=55),('member',ticket)))
+    assert json.loads(call('/state'))['positions'][0]['phase']=='Open'
+    call('/strategy',204,cfg)
     cookie=admin
     call('/users',200,dict(payload,action='update',enabled=False))
+    remaining=s.account_for('member')['positions']
+    assert list(remaining)==[ticket] and not remaining[ticket]['enabled']
+    with patch('server.paper_quote',return_value=dict(price=122)):
+        asyncio.run(s.tick(None,start+timedelta(minutes=56),('member',ticket)))
+    assert s.account_for('member')['journal'][0]['reason']=='manual'
+    assert not s.account_for('member')['positions']
     call('/login',401,member)
     owner.attempts.clear()
     token=cookie

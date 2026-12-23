@@ -38,14 +38,14 @@ def budget(state, day):
                 remaining=0 if unknown else max(0,paise(cap)-used)/100)
 
 
-def paper_config(x,d,remaining):
+def paper_config(x,d,remaining,cash=10000):
     risk=paise(x['limit'])-paise(x['stop'])
     available=min(20000,paise(remaining))
     if 'budget' in d:
         amount=float(d['budget'])
         if not math.isfinite(amount) or not 0<amount<=200 or round(amount,2)!=amount:raise ValueError()
         available=min(available,paise(amount))
-        size=min(100,1000000//paise(x['limit']),available//risk)
+        size=min(100,min(1000000,paise(cash))//paise(x['limit']),available//risk)
         if size!=x['quantity']:raise ValueError()
         x['budget']=amount
     if risk*x['quantity']>available:raise ValueError()
@@ -56,8 +56,8 @@ def paper_config(x,d,remaining):
     return x
 
 
-def alert(now,message):
-    return ([dict(time=now.isoformat(timespec='seconds'),message=message)]+state.get('alerts',[]))[:12]
+def alert(now,message,account):
+    return ([dict(time=now.isoformat(timespec='seconds'),message=message)]+account.get('alerts',[]))[:12]
 
 
 def validate(d):
@@ -75,6 +75,107 @@ def validate(d):
         if d.get('mode')!='public':raise ValueError()
         x['rules']=rules
     return x
+
+START_CASH=100000
+MAX_POSITIONS=10
+
+
+def account_for(uid):
+    book=state.get('accounts',{}).get(uid)
+    if book is None:
+        # Pre-v0.9 records have no user identity. Keep them with the owner.
+        book={k:state[k] for k in ('journal','lossBook','alerts') if uid=='@owner' and k in state}
+    return dict(book,positions=dict(book.get('positions',{})),dailyCap=state.get('dailyCap',500))
+
+
+def store_account(uid,book):
+    commit(accounts={**state.get('accounts',{}),uid:book})
+
+
+def reserved(cfg):
+    return (paise(cfg['limit'])-paise(cfg['stop']))*cfg['quantity']
+
+
+def funds(book,day):
+    risk=budget(book,day)
+    cash=START_CASH*100+book.get('realized',0)
+    held=invested=exposure=0
+    for pos in book['positions'].values():
+        cfg=pos['config']
+        exposure+=reserved(cfg)
+        if pos['phase']=='Open':invested+=paise(pos['fill'])*cfg['quantity']
+        else:held+=paise(cfg['limit'])*cfg['quantity']
+    risk.update(reserved=exposure/100,remaining=max(0,paise(risk['remaining'])-exposure)/100,
+                cash=(cash-held-invested)/100,held=held/100,invested=invested/100)
+    return risk
+
+
+def order_paper(uid,d,now):
+    book=account_for(uid)
+    positions=book['positions']
+    if d.get('action')=='halt':
+        pid=d['id']
+        pos=positions[pid]
+        if pos['phase']=='Waiting':
+            del positions[pid]
+            book['alerts']=alert(now,pos['config']['symbol']+' · Entry cancelled',book)
+        else:
+            positions[pid]=dict(pos,enabled=False)
+    else:
+        if d.get('mode') not in ('public','paper') or d.get('action'):raise ValueError()
+        if len(positions)>=MAX_POSITIONS:raise ValueError()
+        cfg=validate(d)
+        day=str(now.date())
+        risk=funds(book,day)
+        if paise(cfg['limit'])*cfg['quantity']>paise(risk['cash']):raise ValueError()
+        paper_config(cfg,d,risk['remaining'],risk['cash'])
+        pid=secrets.token_hex(12)
+        positions[pid]=dict(tag=pid,config=cfg,public=d['mode']=='public',live=False,
+                            enabled=True,phase='Waiting',day=day,price=None,fill=None,
+                            checked=None,error='',created=now.isoformat(timespec='seconds'))
+    store_account(uid,book)
+
+
+def account_view(uid,rights,now):
+    admin='admin' in rights
+    book=account_for(uid)
+    result=dict(phase='Idle',enabled=False,armed=False,error='',events=[],
+                revision=str(state.get('revision',0))+'-'+str(book.get('revision',0)),
+                cycleAge=None if last_cycle is None else int(time.monotonic()-last_cycle))
+    if admin:
+        result.update(armed=armed(),events=state.get('events',[]))
+        if state.get('live'):
+            for k in ('phase','enabled','live','price','checked','config','error','fill','tag'):
+                if k in state:result[k]=state[k]
+    if 'paper' not in rights:return result
+    risk=funds(book,str(now.date()))
+    positions=[]
+    pnl=0
+    missing=False
+    for pos in book['positions'].values():
+        item=pos.copy()
+        price=pos.get('price')
+        if not pos.get('checked') or not 0<=(now-datetime.fromisoformat(pos['checked'])).total_seconds()<=30:
+            price=None
+        item.update(price=price,pnl=None)
+        if pos['phase']=='Open':
+            if price is None:missing=True
+            else:
+                gain=(paise(price)-paise(pos['fill']))*pos['config']['quantity']
+                item['pnl']=gain/100
+                pnl+=gain
+        positions.append(item)
+    opened=sum(p['phase']=='Open' for p in positions)
+    paper=dashboard.paper_summary(book,now)
+    capital=START_CASH+book.get('realized',0)/100
+    paper.update(trades=book.get('trades',0),wins=book.get('wins',0),unresolved=book.get('unresolved',0),
+                 open=opened,waiting=len(positions)-opened,unrealized=None if missing else pnl/100,
+                 value=None if missing else round(risk['invested']+pnl/100,2),
+                 starting=START_CASH,realized=book.get('realized',0)/100,
+                 equity=None if missing else round(capital+pnl/100,2),maxPositions=MAX_POSITIONS)
+    result.update(risk=risk,paper=paper,positions=positions,alerts=book.get('alerts',[]))
+    return result
+
 
 def armed():
     return os.environ.get('ARM_DATE')==str(datetime.now(ist).date())
@@ -101,7 +202,7 @@ class Web(Handler):
         self.wfile.write(body)
     def do_GET(self):
         if not self.valid():return self.send_error(403)
-        rights=owner.session(self.headers.get('Cookie','')) or ()
+        uid,rights=owner.identity(self.headers.get('Cookie',''))
         admin='admin' in rights
         if self.headers.get('X-Wifi') and not rights and self.path!='/':return self.reply(401)
         if self.path=='/users':
@@ -140,20 +241,9 @@ class Web(Handler):
                 with guard:
                     if self.path=='/portfolio':
                         result=dict(lists=state.get('lists',portfolio.DEFAULT) if 'watchlists' in rights else {},
-                                    journal=state.get('journal',[]) if 'journal' in rights else [])
+                                    journal=account_for(uid).get('journal',[]) if 'journal' in rights else [])
                     else:
-                        result={k:v for k,v in state.items() if k not in ('lists','journal')}
-                        result.update(cycleAge=None if last_cycle is None else int(time.monotonic()-last_cycle),paper=dashboard.paper_summary(state, datetime.now(ist)),armed=armed(),revision=state.get('revision',0))
-                        if not admin:
-                            if 'paper' not in rights or state.get('live') or not state.get('public'):
-                                result=dict(phase='Idle',enabled=False,revision=result['revision'],cycleAge=result['cycleAge'])
-                            result.update(armed=False,events=[],error='')
-                            if 'journal' not in rights:result.pop('paper',None)
-                            result.pop('lossBook',None)
-                            result.pop('dailyCap',None)
-                        if 'paper' in rights:
-                            result['risk']=budget(state,str(datetime.now(ist).date()))
-                            result['alerts']=state.get('alerts',[])
+                        result=account_view(uid,rights,datetime.now(ist))
             return self.reply(200,json.dumps(result).encode())
         if self.path=='/charts':self.path='/'
         super().do_GET()
@@ -170,13 +260,23 @@ class Web(Handler):
                 except TimeoutError:return self.reply(429)
                 if not token:return self.reply(401)
                 return self.reply(204,cookie=token)
-            rights=owner.session(self.headers.get('Cookie',''),self.path=='/logout')
+            uid,rights=owner.identity(self.headers.get('Cookie',''),self.path=='/logout')
             if not rights:return self.reply(401)
             if self.path=='/users':
                 if 'admin' not in rights:return self.reply(403)
-                return self.reply(200,json.dumps(owner.manage(d)).encode())
+                with guard:
+                    if not owner.session(self.headers.get('Cookie','')):return self.reply(401)
+                    records=owner.manage(d)
+                    if not d['enabled'] or 'paper' not in d['rights']:
+                        book=account_for(d['name'])
+                        if book['positions']:
+                            book['positions']={pid:dict(pos,enabled=False) for pid,pos in book['positions'].items()
+                                               if pos['phase']=='Open'}
+                            store_account(d['name'],book)
+                return self.reply(200,json.dumps(records).encode())
             if self.path=='/logout':return self.reply(204,cookie='')
             with guard:
+                if owner.identity(self.headers.get('Cookie',''))!=(uid,rights):return self.reply(401)
                 if self.path=='/watchlist':
                     if 'watchlists' not in rights:return self.reply(403)
                     lists=portfolio.change_list(state.get('lists',portfolio.DEFAULT),d)
@@ -185,34 +285,35 @@ class Web(Handler):
                 if d.get('action')=='dailyCap':
                     if 'admin' not in rights:return self.reply(403)
                     cap=int(str(d['cap']))
+                    if any(b.get('positions') for b in state.get('accounts',{}).values()):raise ValueError()
                     if not 1<=cap<=10000 or state['enabled'] or state['phase'] not in ('Idle','Closed','Waiting'):raise ValueError()
                     commit('Paper daily cap changed',dailyCap=cap)
                     return self.reply(204)
-                if 'admin' not in rights:
+                if d.get('action')=='halt' and 'id' in d:
                     if 'paper' not in rights:return self.reply(403)
-                    if d.get('action')=='halt':
-                        if state.get('live') or not state.get('public'):return self.reply(403)
-                    elif d.get('mode')!='public':return self.reply(403)
-                if d.get('action')=='halt':
+                    order_paper(uid,d,datetime.now(ist))
+                elif d.get('action')=='halt':
+                    if 'admin' not in rights or not state.get('live') or not d.get('tag') or d['tag']!=state.get('tag'):
+                        return self.reply(403)
                     commit('Halt requested',enabled=False)
-                else:
+                elif d.get('mode')=='live':
+                    if 'admin' not in rights:return self.reply(403)
                     if state['phase'] not in ('Idle','Closed','Waiting') or state['enabled']:raise ValueError()
                     x=validate(d)
-                    if d['mode'] not in ('live','paper','public'):raise ValueError()
-                    live=d['mode']=='live'
                     today=str(datetime.now(ist).date())
-                    if live and ('budget' in d or 'trail' in d):raise ValueError()
-                    if not live:
-                        paper_config(x,d,budget(state,today)['remaining'])
-                    if live and (not armed() or state.get('used')==today or not x['symbol'].startswith('NSE:')):raise ValueError()
-                    commit('Started '+('LIVE ' if live else 'paper ')+x['symbol'],highWater=None,activeStop=None,config=x,public=d["mode"]=="public",fill=None,entryInfo=None,indicator=None,exitPending=False,live=live,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
+                    if 'budget' in d or 'trail' in d:raise ValueError()
+                    if not armed() or state.get('used')==today or not x['symbol'].startswith('NSE:'):raise ValueError()
+                    commit('Started LIVE '+x['symbol'],highWater=None,activeStop=None,config=x,public=False,fill=None,entryInfo=None,indicator=None,exitPending=False,live=True,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
+                else:
+                    if 'paper' not in rights or (d.get('mode')!='public' and 'admin' not in rights):return self.reply(403)
+                    order_paper(uid,d,datetime.now(ist))
         except (KeyError,TypeError,ValueError,OverflowError):return self.send_error(400)
         self.send_response(204);self.end_headers()
 
-def finish(s,now,p,q,reason):
+def finish(s,now,p,q,reason,account,write):
     row=portfolio.closed_trade(s,now,p,q,reason)
     message=f"Paper sell {p} ({reason}) P&L {row['gross']}" if p else 'Expired. No verified exit price.'
-    risk=budget(state,str(now.date()))
+    risk=budget(account,str(now.date()))
     loss=paise(risk['used'])+max(0,-paise(row['gross'] or 0))
     book=dict(day=risk['day'],used=loss,unknown=risk['unknown'] or row['gross'] is None)
     row['activeStop']=s.get('activeStop') or s['config']['stop']
@@ -220,67 +321,111 @@ def finish(s,now,p,q,reason):
     updates={}
     if s.get('public'):
         suffix=' · Paper entries locked' if book['unknown'] or loss>=paise(risk['cap']) else ''
-        updates['alerts']=alert(now,s['config']['symbol']+' · '+message+suffix)
-    commit(message,lossBook=book,**updates,phase='Closed',enabled=False,journal=([row]+state.get('journal',[]))[:500],
-           revision=state.get('revision',0)+1)
+        updates['alerts']=alert(now,s['config']['symbol']+' · '+message+suffix,account)
+    row['id']=s['tag']
+    write(message,trades=account.get('trades',0)+int(row['gross'] is not None),
+           wins=account.get('wins',0)+int((row['gross'] or 0)>0),
+           unresolved=account.get('unresolved',0)+int(row['gross'] is None),realized=account.get('realized',0)+paise(row['gross'] or 0),lossBook=book,**updates,phase='Closed',enabled=False,journal=([row]+account.get('journal',[]))[:500],
+           revision=account.get('revision',0)+1)
 
-async def tick(call,now):
+async def tick(call,now,slot=None,clock_fn=None):
+    def current():
+        if slot is None:return state
+        uid,pid=slot
+        return state.get('accounts',{}).get(uid,{}).get('positions',{}).get(pid)
+
+    def write(message='',**changes):
+        if slot is None:return commit(message,**changes)
+        uid,pid=slot
+        with guard:
+            pos=current()
+            if not pos:return
+            book=account_for(uid)
+            for field in ('journal','lossBook','alerts','revision','realized','trades','wins','unresolved'):
+                if field in changes:book[field]=changes.pop(field)
+            if changes.get('phase')=='Closed':
+                del book['positions'][pid]
+                if message in ('Entry window ended','Daily paper loss budget exceeded','Insufficient virtual cash'):
+                    book['alerts']=alert(now,pos['config']['symbol']+' · '+message,book)
+            else:book['positions'][pid]=dict(pos,**changes)
+            store_account(uid,book)
+
     with guard:
-        s=state.copy()
+        pos=current()
+        if not pos:return
+        s=pos.copy()
+        if slot and s.get('live'):raise ValueError('Invalid paper position')
     phase=s['phase']
     if phase in ('Idle','Closed') or (phase=='Waiting' and not s['enabled']):return
     x=s['config'];tag=s['tag'];live=s['live']
     clock=now.strftime('%H:%M')
     expired=str(now.date())!=s['day']
     if phase=='Waiting' and (expired or clock>='15:00'):
-        commit('Entry window ended',enabled=False,phase='Closed');return
+        write('Entry window ended',enabled=False,phase='Closed');return
     if phase=='Waiting' and (now.weekday()>4 or clock<'09:16'):return
     public=not live and s.get('public',False)
-    if public:
+    if slot and expired:
+        q={'price':None}
+    elif public:
         try:q=await asyncio.to_thread(paper_quote,x['symbol'])
         except Exception:q={'price':None}
     else:q=await call('inspect_market',symbol=x['symbol'],tag=tag)
+    if slot and not expired:
+        # Recheck the entry cutoff after a slow network request.
+        now=clock_fn() if clock_fn else now
+        clock=now.strftime('%H:%M')
+        expired=str(now.date())!=s['day']
+        if phase=='Waiting' and (expired or clock>='15:00'):
+            write('Entry window ended',enabled=False,phase='Closed')
+            return
     p=q['price']
     rules=x.get('rules',[])
     vote=agreement(q.get('analysis',{}),rules) if public and p and rules else 0
     with guard:
-        if state['tag']!=tag:return
-        state.update(price=p,checked=now.isoformat(timespec='seconds'),error='' if p else ('Paper paused. Public quote unavailable or older than 30 seconds.' if public else 'No recent trade'))
+        pos=current()
+        if not pos or pos['tag']!=tag or pos['phase']!=phase:return
+        account=state if slot is None else account_for(slot[0])
+        pos.update(price=p,checked=now.isoformat(timespec='seconds'),error='' if p else ('Paper paused. Public quote unavailable or older than 30 seconds.' if public else 'No recent trade'))
         if rules:
-            state['indicator']={1:'BUY',0:'WAIT',-1:'SELL'}[vote]
-        halt=not state['enabled'] or clock>='15:10' or expired
+            pos['indicator']={1:'BUY',0:'WAIT',-1:'SELL'}[vote]
+        halt=not pos['enabled'] or clock>='15:10' or expired
         if phase=='Waiting':
             if rules and vote!=1:return
             if halt or not p or not x['entry']<=p<=x['limit']:return
             if not live:
-                risk=budget(state,str(now.date()))
-                if (paise(x['limit'])-paise(x['stop']))*x['quantity']>paise(risk['remaining']):
-                    commit('Daily paper loss budget exceeded',enabled=False,phase='Closed')
+                risk=budget(account,str(now.date()))
+                required=reserved(x)
+                if slot:required=sum(reserved(t['config']) for t in account['positions'].values())
+                if slot and funds(account,str(now.date()))['cash']<0:
+                    write('Insufficient virtual cash',enabled=False,phase='Closed')
+                    return
+                if required>paise(risk['remaining']):
+                    write('Daily paper loss budget exceeded',enabled=False,phase='Closed')
                     return
                 stop=max(x['stop'],round(p-x['trail'],2)) if x.get('trail') else x['stop']
-                updates=dict(alerts=alert(now,x['symbol']+' · Paper buy '+str(p))) if public else {}
-                commit('Paper buy '+str(p),phase='Open',fill=p,highWater=p,activeStop=stop,
+                updates=dict(alerts=alert(now,x['symbol']+' · Paper buy '+str(p),account)) if public else {}
+                write('Paper buy '+str(p),phase='Open',fill=p,highWater=p,activeStop=stop,
                        entryInfo=portfolio.record(now,p,q,rules),**updates)
                 return
             if not armed():return
             commit('Submitting cover order',phase='Submitting',used=s['day'])
         elif not live:
-            if public and expired:
-                finish(s,now,None,q,'expired')
+            if (public or slot) and expired:
+                finish(s,now,None,q,'expired',account,write)
                 return
             if not p:return
             stop=s.get('activeStop') or x['stop']
             if x.get('trail') and p>(s.get('highWater') or s['fill']):
                 stop=max(stop,round(p-x['trail'],2))
                 s.update(highWater=p,activeStop=stop)
-                commit(highWater=p,activeStop=stop)
+                write(highWater=p,activeStop=stop)
             if halt or p<=stop or p>=x['target'] or vote==-1:
-                if not state['enabled']:reason='manual'
+                if not pos['enabled']:reason='manual'
                 elif halt:reason='time'
                 elif p<=stop:reason='trailing stop' if stop>x['stop'] else 'stop'
                 elif p>=x['target']:reason='target'
                 else:reason='indicator'
-                finish(s,now,p,q,reason)
+                finish(s,now,p,q,reason,account,write)
             return
         else:
             parent=next((o for o in q['orders'] if o['tag']==tag and o['transaction_type']=='BUY'),None)
@@ -305,6 +450,34 @@ async def tick(call,now):
         commit('Broker acknowledgement '+oid,phase='Pending',parent=oid)
     else:await call('close_cover',parent=oid,tag=tag)
 
+async def paper_cycle(call,clock=lambda:datetime.now(ist)):
+    with guard:
+        jobs=[(uid,pid) for uid,b in state.get('accounts',{}).items() for pid in b.get('positions',{})]
+    pool=asyncio.Semaphore(6)
+    broker=asyncio.Semaphore(1)
+    async def process(slot):
+        async with pool:
+            try:
+                uid,pid=slot
+                with guard:
+                    pos=state.get('accounts',{}).get(uid,{}).get('positions',{}).get(pid)
+                    if not pos:return
+                if pos['public']:await tick(call,clock(),slot,clock)
+                else:
+                    async with broker:await tick(call,clock(),slot,clock)
+            except Exception:
+                with guard:
+                    pos=state.get('accounts',{}).get(uid,{}).get('positions',{}).get(pid)
+                    if pos:pos.update(price=None,error='Paper quote or processing error')
+    await asyncio.gather(*(process(job) for job in jobs))
+
+
+async def paper_loop(call):
+    while True:
+        await paper_cycle(call)
+        await asyncio.sleep(6)
+
+
 async def run():
     global last_cycle
     params=StdioServerParameters(command=sys.executable,args=[str(root/'bridge.py')],env=dict(os.environ))
@@ -315,6 +488,7 @@ async def run():
             if result.isError:raise RuntimeError()
             value=result.content[0].text
             return json.loads(value) if name=='inspect_market' else value
+        worker=asyncio.create_task(paper_loop(call))
         while True:
             try:await tick(call,datetime.now(ist))
             except Exception:

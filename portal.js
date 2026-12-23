@@ -58,13 +58,22 @@
  }
  function paintJournal(){
   const rows=journal.filter(t=>!el('filter').value||el('filter').value===t.config.symbol)
+  el('exportJournal').disabled=!rows.length
+  el('exportJournal').onclick=()=>{
+   const lines=[['Trade','Stock','Source','Quantity','Entry IST','Buy INR','Exit IST','Sell INR','Gross INR','Initial stop','Final stop','Reason']]
+   for(const t of rows)lines.push([t.id||'Legacy',t.config.symbol,t.source,t.config.quantity,t.entry.time,t.entry.price,t.exit.time,t.exit.price,t.gross,t.config.stop,t.activeStop??t.config.stop,t.reason])
+   const csv=lines.map(line=>line.map(x=>'"'+String(x??'').replaceAll('"','""')+'"').join(',')).join('\r\n')
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}))
+   a.download='pulse-paper-journal.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+  }
   const valid=rows.filter(t=>Number.isFinite(t.gross)),sum=valid.reduce((a,t)=>a+t.gross,0)
   const stats=[['Priced exits',String(valid.length)],['Gross P&L',valid.length?money(sum):'—'],['Win rate',valid.length?(valid.filter(t=>t.gross>0).length/valid.length*100).toFixed(1)+'%':'—'],['Average trade',valid.length?money(sum/valid.length):'—']]
   el('metrics').replaceChildren(...stats.map(([name,value])=>{const card=node('div',name);card.append(node('strong',value));return card}))
   const box=el('history');box.replaceChildren()
   if(!rows.length)box.append(node('p','No closed paper trades yet. Completed trades will appear here with their entry and exit reasons.'))
   for(const t of rows){
-   const cfg=t.config,detail=node('details',''),title=node('summary',cfg.symbol+' · '+t.exit.time.slice(0,10)+' · '+t.reason+' · ')
+   const cfg=t.config,detail=node('details',''),title=node('summary',cfg.symbol+(t.id?' · '+t.id.slice(-6):' · Legacy')+' · '+t.exit.time.slice(0,10)+' · '+t.reason+' · ')
    title.append(node('strong',t.gross==null?'Unpriced':money(t.gross)+' · '+t.multiple+'R',color(t.gross)))
    detail.append(title,node('p',t.source+' · '+cfg.quantity+' shares · '+rulesText(cfg)+' · Initial risk '+money(t.risk)),
     node('p','Entry · '+timeText(t.entry.time)+' · '+money(t.entry.price)+' inside '+money(cfg.entry)+' – '+money(cfg.limit)+'. '+evidence(t.entry)),
@@ -113,7 +122,34 @@
  el('strategyPanel').addEventListener('rulesChanged',drawTiles)
  setInterval(scan,30000)
  setInterval(drawTiles,5000)
+ let holdings=[]
+ function drawHoldings(){
+  const filter=el('holdingFilter').value,box=el('holdingRows')
+  const rows=holdings.filter(t=>filter==='All'||t.phase===filter)
+  const cards=rows.map(t=>{
+   const cfg=t.config,open=t.phase==='Open',card=node('article','','holding')
+   const head=node('div','','flex'),button=node('button',open?(t.enabled?'Exit position':'Exit pending'):'Cancel entry','subtle')
+   button.disabled=!t.enabled
+   button.onclick=()=>{
+    if(!confirm(button.textContent+' for '+cfg.quantity+' '+cfg.symbol+' · '+t.tag.slice(-6)+'?'))return
+    button.disabled=true
+    send({action:'halt',id:t.tag})
+   }
+   head.append(node('strong',cfg.symbol+' × '+cfg.quantity),node('span',t.phase,open?'up':'muted'),button)
+   card.append(head,node('small',(t.public?'Public':'Kite paper')+' · '+t.tag.slice(-6)+' · '+timeText(t.created),'muted'))
+   card.append(node('p',open?'Fill '+money(t.fill)+' · High '+money(t.highWater):'Entry '+money(cfg.entry)+' – '+money(cfg.limit)))
+   card.append(node('p','Stop '+money(t.activeStop??cfg.stop)+' · Target '+money(cfg.target)))
+   card.append(node('p','Last '+money(t.price)+(open?' · P&L '+money(t.pnl):' · '+(t.indicator||'Waiting')),color(t.pnl)))
+   card.append(node('small',t.error||rulesText(cfg)+' · '+timeText(t.checked),t.error?'warn':'muted'))
+   return card
+  })
+  box.replaceChildren(...cards)
+  if(!cards.length)box.append(node('p',holdings.length?'No trades match this status.':'No active paper trades. Start a strategy from Trade ticket.','muted'))
+ }
+ el('holdingFilter').onchange=drawHoldings
  window.updatePortfolio=async s=>{
+  holdings=s.positions||[]
+  drawHoldings()
   const open=s.phase==='Open'&&!s.live,box=el('openAnalysis')
   box.textContent=''
   if(open){

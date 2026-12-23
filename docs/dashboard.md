@@ -12,7 +12,7 @@ Sign in through the [private SSH tunnel](http://127.0.0.1:8771/). The dashboard 
 
 ## Paper account
 
-Realized today is the gross sum of priced paper exits dated today in IST from the retained journal. Unpriced exits are counted separately. The journal retains up to 500 closed paper trades. Open value equals the sampled price times quantity. Unrealized P&L equals price minus simulated fill, times quantity. Missing, errored or old position checks show a dash. Neither cash balances nor broker holdings are included. Fees, taxes and slippage are excluded.
+Realized today is the gross sum of priced paper exits dated today in IST from the retained journal. Unpriced exits are counted separately. The journal retains up to 500 closed paper trades. Open value equals the sampled price times quantity. Unrealized P&L equals price minus simulated fill, times quantity. Missing, errored or old position checks show a dash. Open **My portfolio** for personal virtual cash and aggregate equity. Broker holdings are excluded. See the [Day 6 guide](journal/day-06.md). Fees, taxes and slippage are excluded.
 
 ## Monitoring and recovery
 

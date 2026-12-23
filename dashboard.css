@@ -50,3 +50,8 @@ a,b,.good,.up{color:var(--mint)}a{text-decoration:none}.bad,.down{color:var(--re
 #scanner details b{display:block;margin-top:8px}
 #scanner input,#scanner select{max-width:100%;width:auto}
 #scanMsg{color:var(--mint)}
+
+#holdingRows{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.holding{border:1px solid var(--line);background:var(--soft);padding:16px;border-radius:14px;overflow-wrap:anywhere}
+.holding .flex{flex-wrap:wrap;margin-bottom:8px}.holding p{margin:8px 0}
+#positions .flex{flex-wrap:wrap}#positions select{width:auto}

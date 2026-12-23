@@ -132,6 +132,31 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         page.click('#start',timeout=3000)
         assert page.evaluate("requested.mode==='public'&&requested.budget==='66'&&requested.trail==='1.25'&&requested.quantity>0")
+        page.wait_for_selector('#positions',timeout=3000)
+        page.evaluate("""()=>{
+          const old=window.fetch
+          const pos={tag:'first123',phase:'Open',enabled:true,public:true,fill:100,price:102,activeStop:99,highWater:103,pnl:4,config:{symbol:'NSE:INFY',quantity:2,target:106,stop:98,entry:100,limit:101}}
+          const pending={...pos,tag:'second456',phase:'Waiting',fill:null}
+          const row={config:pos.config,id:pos.tag,entry:{time:'2026-12-23T09:20:00',price:100},exit:{time:'2026-12-23T10:10:00',price:102},source:'Public',gross:4,reason:'manual',multiple:1}
+          const data={phase:'Idle',events:[],revision:3,positions:[pos,pending],paper:{starting:100000,realized:4,open:1,waiting:1,trades:1,wins:1,equity:100008,unrealized:4},risk:{day:'2026-12-23',cap:500,remaining:488,used:0,reserved:12,held:202,invested:200,cash:99602}}
+          window.fetch=async(p,opt)=>p==='/state'?{ok:true,json:async()=>data}:p==='/portfolio'?{ok:true,json:async()=>({lists:{Core:[]},journal:[row]})}:old(p,opt)
+          window.confirm=()=>true
+          return refresh()
+        }""")
+        assert page.locator('.holding').count()==2
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.select_option('#holdingFilter',label='Waiting')
+        assert page.locator('.holding').count()==1
+        page.get_by_text('Cancel entry',exact=True).click(timeout=3000)
+        assert page.evaluate("requested.action==='halt'&&requested.id==='second456'")
+        page.select_option('#holdingFilter',label='Open')
+        page.get_by_text('Exit position',exact=True).click(timeout=3000)
+        assert page.evaluate("requested.id==='first123'")
+        page.evaluate("location.hash='journal'")
+        with page.expect_download(timeout=4000) as download:
+            page.click('#exportJournal',timeout=3000)
+        csv=download.value.path().read_text(encoding='utf8')
+        assert 'NSE:INFY' in csv and 'first123' in csv
         assert not errors,errors
         page.close()
     browser.close()

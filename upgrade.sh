@@ -17,6 +17,8 @@ day=str(datetime.now(timezone(timedelta(hours=5,minutes=30))).date())
 s['armed']=any(line.startswith('ARM_DATE=') and day in line for line in Path('/etc/pulse.env').read_text().splitlines())
 cancelled_paper = (s['phase']=='Waiting' and s.get('live') is False
                    and s.get('fill') is None and not s.get('parent') and not s.get('exitPending'))
+if any(b.get('positions') for b in s.get('accounts',{}).values()):
+    raise SystemExit('Close or cancel all paper positions before upgrade')
 if s['armed'] or s['enabled'] or (s['phase'] not in ('Idle','Closed') and not cancelled_paper):
     raise SystemExit('Stop and reconcile strategies before upgrade')
 PY

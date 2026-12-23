@@ -11,17 +11,17 @@ const pad=n=>String(n).padStart(2,'0')
 let data=null, offset=0, selected=0, multiple=false, span=0, activeSector=0, busy=false, connected=false, feedError=false, timer
 const now=()=>Math.floor(Date.now()/1000)+offset
 const status=r=>!r.stamp?'Unavailable':(r.failed?'Cached · ':'')+ts(r.stamp,true)+' · '+(now()-r.stamp>30?'Delayed':'Recent')
-const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18l-7-5-7 5z','M4 7h16M4 17h16M9 4v6M15 14v6','M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4','M6 3h14v18H6z M3 7h5 M3 12h5 M3 17h5','M3 3v18h18 M6 16l5-7 4 3 6-8','M2 12h5l3-9 4 18 3-9h5','M3 9V3h6 M15 3h6v6 M3 15v6h6 M15 21h6v-6 M3 12h18','M3 20h18 M5 17V9 M12 17V4 M19 17v-5']
+const icons=['M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M5 3h14v18l-7-5-7 5z','M4 7h16M4 17h16M9 4v6M15 14v6','M4 3h16v18H4z M8 8h8 M8 12h8 M8 16h4','M6 3h14v18H6z M3 7h5 M3 12h5 M3 17h5','M3 3v18h18 M6 16l5-7 4 3 6-8','M2 12h5l3-9 4 18 3-9h5','M3 9V3h6 M15 3h6v6 M3 15v6h6 M15 21h6v-6 M3 12h18','M3 20h18 M5 17V9 M12 17V4 M19 17v-5','M3 7h18v13H3z M8 7V4h8v3 M3 12h18 M11 11v3h2v-3']
 const links=[...document.querySelectorAll('#links a')]
 links.forEach((link,i)=>link.insertAdjacentHTML('afterbegin','<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'))
 function route(){
  if(viewer){plot();return}
  const requested=location.hash.slice(1)||'overview'
  const id=window.deskRoute?window.deskRoute(requested):requested
- const view=id==='scanner'?'scanner':id==='system'?'system':id==='journal'?'ledger':['watch','ticketBox','strategyPanel'].includes(id)?'desk':'overview'
- for(const name of ['scanner','system','ledger','desk','overview'])$(name).hidden=name!==view
+ const view=id==='positions'?'positions':id==='scanner'?'scanner':id==='system'?'system':id==='journal'?'ledger':['watch','ticketBox','strategyPanel'].includes(id)?'desk':'overview'
+ for(const name of ['positions','scanner','system','ledger','desk','overview'])$(name).hidden=name!==view
  $('hours').hidden=view!=='desk'
- $('title').textContent=({scanner:'Stock scanner',overview:'Market overview',ledger:'Trade journal',desk:'Trading desk',system:'System health'})[view]
+ $('title').textContent=({positions:'My portfolio',scanner:'Stock scanner',overview:'Market overview',ledger:'Trade journal',desk:'Trading desk',system:'System health'})[view]
  links.forEach(a=>a.classList.toggle('active',a.hash==='#'+id))
  if(view==='desk'&&id!=='watch')$(id).scrollIntoView()
  else window.scrollTo(0,0)
@@ -65,7 +65,16 @@ window.addEventListener('pulseState',e=>{
  connection(true)
  if(!p)return
  metrics('paper',[['Realized today',money(p.gross),tone(p.gross)],['Unrealized',money(p.unrealized),tone(p.unrealized)],['Position value',money(p.value)],['Priced exits today',String(p.closed)]])
- $('paperNote').textContent=(p.open?s.config.symbol+' · '+s.config.quantity+' shares':s.phase==='Waiting'&&s.enabled&&!s.live?'Watching '+s.config.symbol:'No open paper position')+' · Gross, before costs.'+(p.unpriced?' Unpriced exits excluded: '+p.unpriced:'')
+ $('paperNote').textContent=(p.open||0)+' open · '+(p.waiting||0)+' waiting · Gross before costs'
+ $('positionLink').href='#positions';$('positionLink').textContent='My portfolio →'
+ if(s.positions&&s.risk){
+  const r=s.risk
+  metrics('capitalStats',[['Equity',money(p.equity)],['Available cash',money(r.cash)],['Orders reserved',money(r.held)],['Invested at cost',money(r.invested)]])
+  metrics('performanceStats',[['Realized',money(p.realized),tone(p.realized)],['Unrealized',money(p.unrealized),tone(p.unrealized)],['Total return',p.equity==null?'—':pct(100*(p.equity/p.starting-1))],['Win rate · '+p.trades+' exits',p.trades?(100*p.wins/p.trades).toFixed(1)+'%':'—']])
+  $('accountNote').textContent='Starting cash '+money(p.starting)+' · Risk available '+money(r.remaining)+' of '+money(r.cap)+' today · Since portfolio launch'+(p.equity==null?' · Waiting for current prices':'')+(p.unresolved?' · '+p.unresolved+' unpriced exits excluded':'')
+  $('portfolioLink').textContent='My portfolio · '+s.positions.length+' active · '+money(r.cash)+' available →'
+  $('holdingCount').textContent='Active trades · '+s.positions.length+' / '+p.maxPositions
+ }
  $('armed').textContent=s.armed?'Live enabled':'Live locked'
  $('armed').className=s.armed?'bad':'good'
 })

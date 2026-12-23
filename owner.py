@@ -79,13 +79,17 @@ def login(name,password):
         sessions[token]=(now+TTL,name,('admin',*RIGHTS) if admin else tuple(user['rights']))
         return token
 
-def session(header,logout=False):
+def identity(header,logout=False):
     try:
         token=SimpleCookie(header)['pulse_session'].value
-    except (CookieError,KeyError,ValueError):return False
+    except (CookieError,KeyError,ValueError):return None,()
     with lock:
         expiry=sessions.pop(token,0) if logout else sessions.get(token,0)
-        return expiry[2] if expiry and expiry[0]>time.monotonic() else ()
+        if not expiry or expiry[0]<=time.monotonic():return None,()
+        return ('@owner' if 'admin' in expiry[2] else expiry[1]),expiry[2]
+
+def session(header,logout=False):
+    return identity(header,logout)[1]
 
 if __name__=='__main__':
     print('Create the private Pulse portal login. This is separate from Ubuntu and Kite.')
