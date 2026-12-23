@@ -15,3 +15,16 @@ The VM compresses eligible market data and assets for clients accepting gzip. Pr
 Run python test_efficiency.py in the Playwright environment described in the README. It uses a deterministic 22-symbol fixture. The initial daily-history request count was 22 on v1.0.0 and 1 on v1.0.1. This measures history requests only. It does not measure total page load time. The same test verifies a simulated hidden interval, refresh on return, indicator reuse and eight concurrent requests sharing one provider download.
 
 Run test_portal.py for byte-for-byte gzip round trips, explicit gzip opt-out, protected state and unchanged scanner responses through the relay. Run test_scanner.py to verify stale rows lose eligibility even if no new batch has arrived. Run test_preflight.py separately to check the public feed with an isolated login. No broker loop is started by the preflight.
+
+## Ubuntu deployment verification for v1.0.1
+
+The [release checks](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51254809702) passed. The Ubuntu service was active and enabled after the guarded upgrade. The desktop and Wi-Fi HTTPS routes served sign-in and rejected anonymous state, scanner and portfolio requests with HTTP 401. The Wi-Fi check ran from the host PC.
+
+| Response | Original bytes | Gzip bytes |
+| --- | ---: | ---: |
+| Charts | 25,628 | 10,944 |
+| Snapshot | 312,867 | 114,173 |
+| Prices | 10,363 | 4,659 |
+| Sample NSE quote | 14,498 | 5,315 |
+
+Each decompressed body matched the original. These measurements cover response bodies during one check. Market data sizes vary. No live orders were submitted.
