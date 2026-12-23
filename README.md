@@ -12,7 +12,7 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 
 **Day 5 · Paper risk controls** — Open [Trade ticket](http://127.0.0.1:8771/#ticketBox) with paper permission. Set a daily cap as owner, choose automatic share sizing or enter a quantity, and optionally set a trailing distance. See the [risk rules and test cases](docs/journal/day-05.md).
 
-**Day 6 · Independent paper portfolios** — Open [My portfolio](http://127.0.0.1:8771/#positions) or select it on the Wi-Fi portal. Each paper user starts with ₹1,00,000 in simulated cash. View equity, available cash, reservations and individual positions. See the [Day 6 guide](docs/journal/day-06.md) for settlement, migration and tests.
+**Day 6 deployed · Independent paper portfolios** — Open [My portfolio](http://127.0.0.1:8771/#positions) or select it on the Wi-Fi portal. Each paper user starts with ₹1,00,000 in simulated cash. View equity, available cash, reservations and individual positions. See the [Day 6 guide](docs/journal/day-06.md) for settlement, migration and tests.
 
 ## What you can do
 

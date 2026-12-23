@@ -36,3 +36,13 @@ Run the commands in the [README](../../README.md) and [CI workflow](../../.githu
 | test_panel_ui.py | Four screen widths, portfolio cards, status filters, ID-specific actions and journal export |
 | test_scanner.py | An active portfolio blocks upgrades |
 | test_risk.py and test_server.py | Loss limits, gaps, trailing stops and simulated broker lifecycle |
+
+## Deployment results
+
+All 12 local suites and the [Day 6 GitHub checks](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51251588549) passed on commit 7bf638d. The Ubuntu staging directory passed the checksum and five suites covering accounts, risk, authenticated endpoints, order lifecycle and upgrade guards. Automated browser tests used simulated data at 390, 768, 1024 and 1440 pixels. The concurrency test submitted 16 competing requests against a ₹500 allowance and accepted only the two ₹200 reservations that fit.
+
+The installer backed up the previous state and application files. Ubuntu reported v0.9.0 active and enabled. Six updated application files matched the tested archive. Both desktop and HTTPS Wi-Fi login pages returned HTTP 200. Signed-out requests for state, portfolio and strategy actions returned HTTP 401.
+
+- [x] Published the prerelease archive and SHA-256 checksum.
+- [x] Verified account isolation, cancellation races, individual exits and restart recovery in temporary test accounts.
+- [ ] Verify a signed-in session on a physical phone. No real broker orders were used in testing.
