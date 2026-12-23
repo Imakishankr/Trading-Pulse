@@ -68,11 +68,12 @@
    title.append(node('strong',t.gross==null?'Unpriced':money(t.gross)+' · '+t.multiple+'R',color(t.gross)))
    detail.append(title,node('p',t.source+' · '+cfg.quantity+' shares · '+rulesText(cfg)+' · Initial risk '+money(t.risk)),
     node('p','Entry · '+timeText(t.entry.time)+' · '+money(t.entry.price)+' inside '+money(cfg.entry)+' – '+money(cfg.limit)+'. '+evidence(t.entry)),
-    node('p','Exit · '+timeText(t.exit.time)+' · '+money(t.exit.price)+' · '+t.reason+'. Stop '+money(cfg.stop)+' · Target '+money(cfg.target)+'. '+evidence(t.exit)))
+    node('p','Exit · '+timeText(t.exit.time)+' · '+money(t.exit.price)+' · '+t.reason+'. Initial stop '+money(cfg.stop)+' · Final stop '+money(t.activeStop??cfg.stop)+' · Target '+money(cfg.target)+'. '+evidence(t.exit)))
    if(t.gross!=null){
     const change=100*(t.exit.price/t.entry.price-1)
     const mins=t.entry.time?Math.floor((Date.parse(t.exit.time)-Date.parse(t.entry.time))/60000):null
-    const gap=t.reason==='stop'&&t.exit.price<cfg.stop?' · Below stop by '+money((cfg.stop-t.exit.price)*cfg.quantity):''
+    const stop=t.activeStop??cfg.stop
+    const gap=['stop','trailing stop'].includes(t.reason)&&t.exit.price<stop?' · Below stop by '+money((stop-t.exit.price)*cfg.quantity):''
     detail.append(node('p','Return '+change.toFixed(2)+'%'+(mins!=null?' · Held '+mins+' min':'')+' · Gross '+money(t.gross)+gap,'muted'))
    }
    box.append(detail)

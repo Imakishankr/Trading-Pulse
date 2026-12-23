@@ -8,10 +8,11 @@ Each entry records one working day. It explains what changed, why we made those 
 | [Day 2](day-02.md) | 22 December 2026 | Restored desktop connectivity after VM startup and built the authenticated market overview and monitoring dashboard. |
 | [Day 3](day-03.md) | 22 December 2026 | Deployed the NIFTY 50 scanner, paper review, authenticated Wi-Fi portal and user permissions through v0.6.0. |
 | [Day 4](day-04.md) | 23 December 2026 | Built Strategy lab and fixed HTTPS chart refresh. |
+| [Day 5](day-05.md) | 23 December 2026 | Added shared paper risk controls, trailing stops and in-app alerts. |
 
 ## Add the next entry
 
-1. Copy [the entry template](template.md) to day-05.md for the next working day. Continue in sequence.
+1. Copy [the entry template](template.md) to day-06.md for the next working day. Continue in sequence.
 2. Record the date and link the relevant commits, pull requests or issues. Distinguish changes tested locally from changes installed on the VM.
 3. Add a row to the table above and commit the entry with the work it describes.
 4. Keep account identifiers, credentials, network addresses and raw trading records out of the journal.

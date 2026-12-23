@@ -42,6 +42,7 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <header id=top><div><div class=kicker id=localTime>INDIA · IST</div><h1 id=title>Market overview</h1></div>
 <div class=tools><button hidden class="compact subtle" id=manageUsers>Users &amp; permissions</button><b id=armed></b><button class="compact subtle" id=theme>Light theme</button><button class="compact subtle" id=logout title="Signing out keeps strategies running">Sign out</button></div></header>
 <div id=warning role=status hidden></div>
+<div id=riskAlert class=card hidden role=status aria-live=polite></div>
 <!--overview--><section class=card><div class=flex><h2>Paper account</h2><a href="#journal">Journal ↗</a></div><div class=metrics id=paper></div><div class=muted id=paperNote></div><a id=positionLink href="#ticketBox">View trade ticket →</a></section><!--end-overview--><div id=system hidden><section class=card><h2>Service monitor</h2><div id=engine class=muted></div><div class=metrics id=vitals></div><p class=muted>Checks the private HTTP service every four seconds. A successful response does not confirm broker connectivity. Signing out leaves running strategies active.</p></section>
 <section class=card><h2>Index feed status</h2><div id=feeds></div></section></div>
 <div id=scanner hidden>
@@ -80,11 +81,24 @@ body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 <div class=tools style="margin-top:10px"><button class="compact subtle" id=addStock>＋ Save selected stock</button><button class="compact subtle" id=compare>Compare strategies</button></div>
 <section class=slab id=review hidden></section>
 <div id=pair></div><div class=note>Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><div id=strategyPanel></div><main><section id=ticketBox><h2>Trade ticket</h2>
-<p id=ticket>Manual price band · No indicator filter</p>
+<section id=riskBox style="margin:12px 0;padding:14px;background:var(--soft);border-radius:12px">
+<div class=flex><b>Shared paper risk</b><small>Resets at midnight IST</small></div>
+<p id=riskText>Checking daily budget…</p>
+<progress id=riskMeter max=500 value=0 style="width:100%;accent-color:var(--mint)" aria-label="Paper loss budget used"></progress>
+<p class=muted>Losing trades consume the daily budget. Gains do not restore it. Gaps can exceed the limit.</p>
+<details id=capPanel hidden><summary>Owner · Change daily cap</summary>
+<form id=capForm><label>Daily losses ₹<input required type=number min=1 max=10000 step=1 id=dailyCap></label><button>Save cap</button></form><span id=capResult role=status></span><small>Only while idle. Applies to all paper traders.</small></details>
+<details><summary>Public paper alerts</summary><div id=alertList></div></details>
+</section><p id=ticket>Manual price band · No indicator filter</p>
 <button type=button id=manual hidden>Clear indicator plan</button>
 <form id=f><label>Market and ticker<input readonly required name=symbol value="NSE:RELIANCE"></label><label>Shares<input required name=quantity type=number min=1 max=100 value=1></label>
 <label>Buy from ₹<input required name=entry type=number step=.01></label><label>Limit ₹<input required name=limit type=number step=.01></label>
 <label>Stop ₹<input required name=stop type=number step=.01></label><label>Target ₹<input required name=target type=number step=.01></label>
+<div id=paperTools class=tools style="width:100%">
+<label>Share sizing<select id=sizing><option value=manual>Manual</option><option value=auto>Automatic</option></select></label>
+<label id=sizeLabel hidden>Risk per trade ₹<input id=sizeRisk type=number min=0.01 max=200 step=0.01 value=100 disabled></label>
+<label>Trailing distance ₹<input id=trail type=number min=0.01 step=0.01 placeholder="Off"></label>
+<small>Optional per-share distance below the highest sampled price. The stop only moves up.</small></div>
 <select name=mode><option value=public>Paper · Public prices</option><option value=paper>Paper · Kite quotes</option><option id=live value=live disabled>Live · NSE cover order</option></select><div id=planSummary style="width:100%"></div><button id=start>Start paper strategy</button></form>
 <p id=notice></p><p>Stop &lt; entry ≤ limit &lt; target. Maximum ₹10,000 order value and ₹200 planned risk. Actual loss can exceed this.</p></section>
 <section><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><div id=openAnalysis class=muted></div><details id=activity><summary>Activity log</summary><pre id=events></pre></details></section></main>
@@ -109,11 +123,16 @@ el('error').textContent=s.error||'';el('events').textContent=s.events.join('\n')
 async function send(d){
 try{let r=await fetch('/strategy',{method:'POST',headers:{'X-Pulse':'1'},body:JSON.stringify(d)})
 if(r.status===401){location.replace('/');return}
-el('notice').textContent=r.ok?'Request saved':'Rejected. Check limits, active strategy and daily lock.'}
+el('notice').textContent=r.ok?'Request saved':'Rejected. Check limits, active strategy and daily lock.'
+if(d.action==='dailyCap'){el('dailyCap').value='';el('capResult').textContent=r.ok?'Cap saved. ':'Cap rejected. Check limits and active strategy. '}}
 catch{el('notice').textContent='Request outcome unknown. Verify in Kite.'}refresh()}
 el('f').onsubmit=e=>{e.preventDefault();let d=Object.fromEntries(new FormData(e.target));if(applied){
  if(d.mode!=='public'||applied.symbol!==marketKey()){el('notice').textContent='Apply the plan again for this stock.';return}
  d.rules=applied.rules
+}
+if(d.mode!=='live'){
+ if(el('sizing').value==='auto')d.budget=el('sizeRisk').value
+ if(el('trail').value)d.trail=el('trail').value
 }
 if(!instrument()){el('notice').textContent='Enter a valid symbol.';return}
 if(d.mode==='live'&&!confirm('Allow a REAL intraday buy and exit for '+d.quantity+' '+d.symbol+' today?'))return;send(d)}
@@ -121,16 +140,57 @@ const field=el('f').elements.symbol
 let timer,applied=null
 const ticket=el('f').elements
 const marketKey=()=>instrument()?instrument()+(el('exchange').value==='NSE'?'.NS':'.BO'):''
+let riskState=null,onlineRisk=false,manualShares=ticket.quantity.value
+el('capForm').onsubmit=e=>{e.preventDefault();send({action:'dailyCap',cap:el('dailyCap').value})}
+window.addEventListener('pulseOffline',()=>{onlineRisk=false;el('start').disabled=true})
+window.addEventListener('pulseState',event=>{
+ const s=event.detail
+ onlineRisk=true
+ if(!s.risk)return
+ riskState=s.risk
+ const r=s.risk
+ el('riskText').textContent=(r.unknown?'Unpriced exit · entries locked':r.remaining===0?'Daily lock · no new paper entries':money(r.remaining)+' remaining')+' · '+money(r.used)+' lost of '+money(r.cap)
+ el('riskMeter').max=r.cap;el('riskMeter').value=r.used
+ if(!el('dailyCap').value)el('dailyCap').value=r.cap
+ const messages=(s.alerts||[]).map(a=>a.time.slice(0,19).replace('T',' ')+' IST · '+a.message)
+ const box=el('riskAlert')
+ const text=s.live&&s.enabled?'':s.phase==='Open'&&!s.live&&s.activeStop?'Paper · '+s.config.symbol+' · High '+money(s.highWater)+' · Active stop '+money(s.activeStop)+(s.price?'':' · Waiting for price'):r.remaining===0?el('riskText').textContent:messages[0]?.startsWith(r.day)?messages[0]:''
+ box.hidden=!text
+ if(box.textContent!==text)box.textContent=text
+ el('alertList').replaceChildren(...messages.map(m=>{const p=document.createElement('p');p.textContent=m;return p}))
+ if(!messages.length)el('alertList').textContent='No public paper fills yet.'
+ summary()
+})
 function summary(){
- const [quantity,entry,limit,stop,target]=['quantity','entry','limit','stop','target'].map(k=>Number(ticket[k].value))
+ const [entry,limit,stop,target]=['entry','limit','stop','target'].map(k=>Number(ticket[k].value))
+ const paper=ticket.mode.value!=='live',auto=paper&&el('sizing').value==='auto'
+ const remaining=paper?(riskState?.remaining??0):200
+ const cents=v=>Math.round(v*100)
+ const unit=cents(limit)-cents(stop)
+ el('paperTools').hidden=!paper
+ el('sizeLabel').hidden=el('sizeRisk').disabled=!auto
+ el('sizeRisk').required=auto
+ el('trail').disabled=!paper
+ if(auto){
+  if(!ticket.quantity.readOnly)manualShares=ticket.quantity.value
+  const budget=Math.min(200,remaining,Number(el('sizeRisk').value))
+  ticket.quantity.value=unit>0&&limit>0?Math.min(100,Math.floor(1000000/cents(limit)),Math.floor(cents(budget)/unit)):0
+ }else if(ticket.quantity.readOnly)ticket.quantity.value=manualShares
+ ticket.quantity.readOnly=auto
+ const quantity=Number(ticket.quantity.value)
  const valid=Number.isInteger(quantity)&&quantity>0&&quantity<=100&&stop>0&&stop<entry&&entry<=limit&&limit<target
  const risk=(limit-stop)*quantity,value=limit*quantity
- const ok=valid&&value<=10000&&risk<=200&&instrument()
+ const fits=unit*quantity<=cents(remaining)
+ const ok=onlineRisk&&(!auto||el('sizeRisk').checkValidity())&&el('trail').checkValidity()&&valid&&cents(limit)*quantity<=1000000&&unit*quantity<=20000&&fits&&instrument()&&(!paper||Number(el('trail').value)<=entry)
  el('planSummary').textContent=valid?'Order value '+money(value)+' · Risk '+money(risk)+' · Target gain '+money((target-limit)*quantity)+(ok?'':' · Check symbol, quantity and risk limits.'):'Enter a valid buy range, stop and target.'
+ if(paper&&(!fits||!remaining))el('planSummary').textContent='Planned risk exceeds the available daily paper budget.'
+ else if(auto&&!quantity)el('planSummary').textContent='No shares fit these limits. Check prices and risk budget.'
+ else if(paper&&Number(el('trail').value)>entry)el('planSummary').textContent='Trailing distance cannot exceed the entry price.'
  el('start').textContent=ticket.mode.value==='live'?'Review live strategy':'Start paper strategy'
  el('start').disabled=!ok
 }
 function resetPlan(){
+ el('trail').value=''
  applied=null
  for(const k of ['entry','limit','stop','target'])ticket[k].value=''
  el('manual').hidden=true
@@ -225,6 +285,7 @@ if(window.rights){
    }catch{msg.textContent='Could not load or save. Check the username, passphrase and connection.'}
    finally{el('userSubmit').disabled=false}
   }
+  el('capPanel').hidden=false
   el('manageUsers').hidden=false
   el('manageUsers').onclick=()=>{box.showModal();accounts()}
   box.onclose=()=>password.value=''

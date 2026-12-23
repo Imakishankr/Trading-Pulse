@@ -2,13 +2,15 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists, a paper journal and a single strategy slot.
 
-**[v0.7.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.7.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Release history](CHANGELOG.md)
+**[v0.8.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.8.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
 **Day 3 deployed · v0.6.0** — The NIFTY 50 scanner and paper review are available on PC and trusted Wi-Fi devices. The owner manages [users and permissions](#users-and-permissions). See the [Day 3 checklist](docs/journal/day-03.md#deployment-checklist) for verification and remaining device checks.
 
 **Day 4 deployed · Strategy lab** — Open [Strategy lab](http://127.0.0.1:8771/charts#lab) from the portal on PC or use the same menu on Wi-Fi. Choose the stock and exchange above the chart. Compare three long-only rules against buy and hold, change costs and export simulated trades. See the [method and limitations](docs/journal/day-04.md).
+
+**Day 5 · Paper risk controls** — Open [Trade ticket](http://127.0.0.1:8771/#ticketBox) with paper permission. Set a daily cap as owner, choose automatic share sizing or enter a quantity, and optionally set a trailing distance. See the [risk rules and test cases](docs/journal/day-05.md).
 
 ## What you can do
 
@@ -57,13 +59,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.7.0.tar.gz user@VM_IP:
+    scp pulse-0.8.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.7.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.8.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -107,6 +109,7 @@ The scanner shows quote coverage and warm-up progress. Rankings require 34 compl
 Use Git and Python 3.12. Create a virtual environment and install requirements.txt. Run these tests without broker credentials.
 
     python test_server.py
+    python test_risk.py
     python test_dashboard.py
     python test_scanner.py
     python test_portal.py
@@ -116,7 +119,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.7.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.8.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

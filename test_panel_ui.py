@@ -7,7 +7,7 @@ before,content=template.split('<!--overview-->')
 summary,after=content.split('<!--end-overview-->')
 html=(before+read('overview.html').replace('<!--summary-->',summary)+after).replace('<script src="/prices.js"></script>',"""<script>
 window.onerror=(m,u,l)=>document.title='ERROR '+m+' '+l;
-window.fetch=async path=>({ok:true,json:async()=>path==='/portfolio'?{lists:{Core:['NSE:RELIANCE']},journal:[]}:path==='/state'?{phase:'Idle',events:[],armed:false}:
+window.fetch=async path=>({ok:true,json:async()=>path==='/portfolio'?{lists:{Core:['NSE:RELIANCE']},journal:[]}:path==='/state'?{phase:'Idle',events:[],armed:false,risk:{day:'2026-12-23',cap:500,remaining:500,used:0}}:
 {symbol:path.split('/').pop(),price:100,previous:99,stamp:10000,serverTime:10000,day:'2026-12-21',
 analysis:{current:true,closed:'09:59',count:45,values:{ema:[100,99],rsi:58,macd:0.1,vwap:99.7},votes:{ema:1,rsi:1,macd:1,vwap:1},atr:1,low:98}}})
 </script><script>"""+read('prices.js')+'\n'+read('panel.js')+'</script>')
@@ -44,6 +44,13 @@ setTimeout(()=>{
  check(el('decision').textContent==='BUY','decision')
  el('copyPlan').click()
  check(ticket.entry.value==100&&ticket.stop.value==98.5&&ticket.target.value==103.3,'levels')
+ el('sizing').value='auto';el('sizeRisk').value=33;summary()
+ check(ticket.quantity.readOnly&&ticket.quantity.value==20,'automatic share sizing')
+ window.dispatchEvent(new CustomEvent('pulseState',{detail:{risk:{day:'2026-12-23',cap:500,remaining:1,used:499},events:[]}}))
+ check(el('start').disabled&&ticket.quantity.value==0,'daily budget')
+ window.dispatchEvent(new CustomEvent('pulseState',{detail:{risk:{day:'2026-12-23',cap:500,remaining:500,used:0},alerts:[{time:'2026-12-23T10:00:00',message:'Paper entry'}]}}))
+ check(el('riskAlert').textContent.includes('Paper entry'),'paper alert')
+ el('sizing').value='manual';summary()
  check(ticket.mode.value==='public'&&el('live').disabled&&!el('start').disabled,'paper lock')
  el('stopMethod').value='pct';el('stopMethod').dispatchEvent(new Event('change',{bubbles:true}))
  check(!ticket.entry.value,'clear on switch')
@@ -108,6 +115,23 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.get_by_text('Paper review',exact=True).click(timeout=3000)
         page.wait_for_selector('#strategyPanel',timeout=3000)
         assert page.evaluate("ticket.mode.value==='public'&&field.value==='NSE:INFY'&&el('preset').value==='ema,rsi'")
+        page.wait_for_function("!el('copyPlan').disabled",timeout=4000)
+        page.evaluate("""()=>{
+          location.hash='ticketBox'
+          const orig=window.fetch
+          window.fetch=(path,opt)=>{if(path==='/strategy'){
+            window.requested=JSON.parse(opt.body)
+            return Promise.resolve({ok:true,status:204})
+          }return orig(path,opt)}
+          el('copyPlan').click()
+        }""")
+        page.wait_for_selector('#ticketBox',timeout=3000)
+        page.select_option('#sizing','auto')
+        page.fill('#sizeRisk','66')
+        page.fill('#trail','1.25')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.click('#start',timeout=3000)
+        assert page.evaluate("requested.mode==='public'&&requested.budget==='66'&&requested.trail==='1.25'&&requested.quantity>0")
         assert not errors,errors
         page.close()
     browser.close()

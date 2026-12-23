@@ -19,6 +19,47 @@ def save(event,changes):
     os.replace(tmp,statefile)
     state.update(new)
 
+def paise(amount):
+    return round(amount*100)
+
+
+def budget(state, day):
+    """Shared paper losses, including exits beyond the journal retention window."""
+    cap=state.get('dailyCap',500)
+    saved=state.get('lossBook',{})
+    if saved.get('day')==day:
+        used=saved['used']
+        unknown=saved['unknown']
+    else:
+        rows=[r['gross'] for r in state.get('journal',[]) if r['exit']['time'][:10]==day]
+        used=sum(max(0,-paise(v)) for v in rows if v is not None)
+        unknown=None in rows
+    return dict(day=day,cap=cap,used=used/100,unknown=unknown,
+                remaining=0 if unknown else max(0,paise(cap)-used)/100)
+
+
+def paper_config(x,d,remaining):
+    risk=paise(x['limit'])-paise(x['stop'])
+    available=min(20000,paise(remaining))
+    if 'budget' in d:
+        amount=float(d['budget'])
+        if not math.isfinite(amount) or not 0<amount<=200 or round(amount,2)!=amount:raise ValueError()
+        available=min(available,paise(amount))
+        size=min(100,1000000//paise(x['limit']),available//risk)
+        if size!=x['quantity']:raise ValueError()
+        x['budget']=amount
+    if risk*x['quantity']>available:raise ValueError()
+    if 'trail' in d:
+        distance=float(d['trail'])
+        if not math.isfinite(distance) or not 0<distance<=x['entry'] or round(distance,2)!=distance:raise ValueError()
+        x['trail']=distance
+    return x
+
+
+def alert(now,message):
+    return ([dict(time=now.isoformat(timespec='seconds'),message=message)]+state.get('alerts',[]))[:12]
+
+
 def validate(d):
     if not re.fullmatch(r'(NSE|BSE):[A-Z0-9&-]{1,20}',d['symbol']):raise ValueError()
     x={'symbol':d['symbol'],'quantity':int(str(d['quantity']))}
@@ -26,7 +67,7 @@ def validate(d):
         v=float(d[n])
         if not math.isfinite(v) or round(v,2)!=v:raise ValueError()
         x[n]=v
-    if not (0<x['stop']<x['entry']<=x['limit']<x['target'] and 1<=x['quantity']<=100 and x['quantity']*x['limit']<=10000 and (x['limit']-x['stop'])*x['quantity']<=200):raise ValueError()
+    if not (0<x['stop']<x['entry']<=x['limit']<x['target'] and 1<=x['quantity']<=100 and x['quantity']*paise(x['limit'])<=1000000 and (paise(x['limit'])-paise(x['stop']))*x['quantity']<=20000):raise ValueError()
     rules=d.get('rules',[])
     if not isinstance(rules,list) or any(r not in RULES for r in rules) or len(set(rules))!=len(rules):
         raise ValueError()
@@ -108,6 +149,11 @@ class Web(Handler):
                                 result=dict(phase='Idle',enabled=False,revision=result['revision'],cycleAge=result['cycleAge'])
                             result.update(armed=False,events=[],error='')
                             if 'journal' not in rights:result.pop('paper',None)
+                            result.pop('lossBook',None)
+                            result.pop('dailyCap',None)
+                        if 'paper' in rights:
+                            result['risk']=budget(state,str(datetime.now(ist).date()))
+                            result['alerts']=state.get('alerts',[])
             return self.reply(200,json.dumps(result).encode())
         if self.path=='/charts':self.path='/'
         super().do_GET()
@@ -136,6 +182,12 @@ class Web(Handler):
                     lists=portfolio.change_list(state.get('lists',portfolio.DEFAULT),d)
                     commit(lists=lists,revision=state.get('revision',0)+1)
                     return self.reply(204)
+                if d.get('action')=='dailyCap':
+                    if 'admin' not in rights:return self.reply(403)
+                    cap=int(str(d['cap']))
+                    if not 1<=cap<=10000 or state['enabled'] or state['phase'] not in ('Idle','Closed','Waiting'):raise ValueError()
+                    commit('Paper daily cap changed',dailyCap=cap)
+                    return self.reply(204)
                 if 'admin' not in rights:
                     if 'paper' not in rights:return self.reply(403)
                     if d.get('action')=='halt':
@@ -149,15 +201,27 @@ class Web(Handler):
                     if d['mode'] not in ('live','paper','public'):raise ValueError()
                     live=d['mode']=='live'
                     today=str(datetime.now(ist).date())
+                    if live and ('budget' in d or 'trail' in d):raise ValueError()
+                    if not live:
+                        paper_config(x,d,budget(state,today)['remaining'])
                     if live and (not armed() or state.get('used')==today or not x['symbol'].startswith('NSE:')):raise ValueError()
-                    commit('Started '+('LIVE ' if live else 'paper ')+x['symbol'],config=x,public=d["mode"]=="public",fill=None,entryInfo=None,indicator=None,exitPending=False,live=live,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
+                    commit('Started '+('LIVE ' if live else 'paper ')+x['symbol'],highWater=None,activeStop=None,config=x,public=d["mode"]=="public",fill=None,entryInfo=None,indicator=None,exitPending=False,live=live,enabled=True,phase='Waiting',checked=None,tag='pulse'+secrets.token_hex(6),day=today,price=None,error='',parent=None)
         except (KeyError,TypeError,ValueError,OverflowError):return self.send_error(400)
         self.send_response(204);self.end_headers()
 
 def finish(s,now,p,q,reason):
     row=portfolio.closed_trade(s,now,p,q,reason)
     message=f"Paper sell {p} ({reason}) P&L {row['gross']}" if p else 'Expired. No verified exit price.'
-    commit(message,phase='Closed',enabled=False,journal=([row]+state.get('journal',[]))[:500],
+    risk=budget(state,str(now.date()))
+    loss=paise(risk['used'])+max(0,-paise(row['gross'] or 0))
+    book=dict(day=risk['day'],used=loss,unknown=risk['unknown'] or row['gross'] is None)
+    row['activeStop']=s.get('activeStop') or s['config']['stop']
+    row['highWater']=s.get('highWater')
+    updates={}
+    if s.get('public'):
+        suffix=' · Paper entries locked' if book['unknown'] or loss>=paise(risk['cap']) else ''
+        updates['alerts']=alert(now,s['config']['symbol']+' · '+message+suffix)
+    commit(message,lossBook=book,**updates,phase='Closed',enabled=False,journal=([row]+state.get('journal',[]))[:500],
            revision=state.get('revision',0)+1)
 
 async def tick(call,now):
@@ -189,15 +253,33 @@ async def tick(call,now):
             if rules and vote!=1:return
             if halt or not p or not x['entry']<=p<=x['limit']:return
             if not live:
-                commit('Paper buy '+str(p),phase='Open',fill=p,entryInfo=portfolio.record(now,p,q,rules));return
+                risk=budget(state,str(now.date()))
+                if (paise(x['limit'])-paise(x['stop']))*x['quantity']>paise(risk['remaining']):
+                    commit('Daily paper loss budget exceeded',enabled=False,phase='Closed')
+                    return
+                stop=max(x['stop'],round(p-x['trail'],2)) if x.get('trail') else x['stop']
+                updates=dict(alerts=alert(now,x['symbol']+' · Paper buy '+str(p))) if public else {}
+                commit('Paper buy '+str(p),phase='Open',fill=p,highWater=p,activeStop=stop,
+                       entryInfo=portfolio.record(now,p,q,rules),**updates)
+                return
             if not armed():return
             commit('Submitting cover order',phase='Submitting',used=s['day'])
         elif not live:
             if public and expired:
                 finish(s,now,None,q,'expired')
                 return
-            if p and (halt or p<=x['stop'] or p>=x['target'] or vote==-1):
-                reason='manual' if not state['enabled'] else 'time' if halt else 'stop' if p<=x['stop'] else 'target' if p>=x['target'] else 'indicator'
+            if not p:return
+            stop=s.get('activeStop') or x['stop']
+            if x.get('trail') and p>(s.get('highWater') or s['fill']):
+                stop=max(stop,round(p-x['trail'],2))
+                s.update(highWater=p,activeStop=stop)
+                commit(highWater=p,activeStop=stop)
+            if halt or p<=stop or p>=x['target'] or vote==-1:
+                if not state['enabled']:reason='manual'
+                elif halt:reason='time'
+                elif p<=stop:reason='trailing stop' if stop>x['stop'] else 'stop'
+                elif p>=x['target']:reason='target'
+                else:reason='indicator'
                 finish(s,now,p,q,reason)
             return
         else:

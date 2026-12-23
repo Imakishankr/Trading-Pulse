@@ -1,5 +1,11 @@
 # Pulse release history
 
+## 0.8.0 — 23 December 2026
+
+- Added shared paper loss accounting, an owner-managed daily cap and optional risk-based sizing.
+- Added persistent simulated trailing stops, public paper fill alerts and initial versus final stop details in the journal.
+- Added automated risk lifecycle, permission and responsive ticket checks. Broker order submission remains separate.
+
 ## 0.7.0 — 23 December 2026
 
 - Added Strategy lab for NSE and BSE daily histories with common test windows, fees, slippage, drawdown, equity and CSV exports.

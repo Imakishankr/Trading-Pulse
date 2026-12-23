@@ -88,7 +88,15 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         assert trade['exit']>trade['entry']
     assert evaluate(q)['votes']['breakout']==-1
     cfg=dict(symbol='NSE:ABC',mode='public',quantity=2,entry=120,limit=122,stop=117,target=130,rules=['breakout'])
+    call('/strategy',400,dict(action='dailyCap',cap=0))
+    call('/strategy',204,dict(action='dailyCap',cap=9))
+    assert json.loads(call('/state'))['risk']['remaining']==9
+    call('/strategy',400,cfg)
+    call('/strategy',204,dict(action='dailyCap',cap=500))
+    call('/strategy',400,dict(cfg,budget=100))
+    call('/strategy',400,dict(cfg,trail=-1))
     call('/strategy',204,cfg)
+    call('/strategy',400,dict(action='dailyCap',cap=100))
     s.state['day']='2026-12-21'
     for p,v in [(121,1),(115,0)]:
         with patch('server.paper_quote',return_value=dict(price=p,analysis=dict(current=True,votes={'breakout':v}))):
@@ -110,13 +118,15 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     call('/strategy',403,cfg)
     call('/watchlist',403,add)
     assert json.loads(call('/portfolio'))==dict(lists={},journal=[])
-    assert 'config' not in json.loads(call('/state'))
+    assert not {'config','alerts','risk','lossBook'} & json.loads(call('/state')).keys()
     cookie=admin
     call('/users',200,dict(payload,action='update',rights=['paper']))
     cookie=guest
     call('/state',401)
     call('/login',204,member)
     call('/scanner',403)
+    call('/strategy',403,dict(action='dailyCap',cap=999))
+    assert 'risk' in json.loads(call('/state'))
     call('/strategy',403,dict(cfg,mode='live'))
     call('/strategy',204,cfg)
     s.state['live']=True
