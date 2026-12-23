@@ -134,9 +134,14 @@ body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 </div><p id=hours class=muted>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
 </div><script>
 const el=id=>document.getElementById(id)
+let stateRequest=0,checking=false
 async function refresh(){
+ const id=++stateRequest
+ checking=true
 try{let response=await fetch('/state',{signal:AbortSignal.timeout(6500)});if(response.status===401){location.replace('/');return}
+if(!response.ok)throw Error()
 let s=await response.json()
+if(id!==stateRequest)return
 window.dispatchEvent(new CustomEvent('pulseState',{detail:s}))
 if(window.updatePortfolio)window.updatePortfolio(s)
 el('armed').textContent=s.armed?'Live enabled today':'Live locked'
@@ -148,7 +153,9 @@ el('position').textContent=s.config?(s.public?'Public paper':'Kite')+'\n'+Object
 if(s.config?.rules)el('position').textContent+='\nSignal  '+(s.indicator||'Waiting for check')
 if(s.fill&&s.phase==='Open')el('position').textContent+='\nFilled  '+money(s.fill)
 el('error').textContent=s.error||'';el('events').textContent=s.events.join('\n')
-}catch{window.dispatchEvent(new Event('pulseOffline'));el('error').textContent='Server disconnected. Check Kite immediately.'}}
+}catch{if(id===stateRequest){window.dispatchEvent(new Event('pulseOffline'));el('error').textContent='Server disconnected. Check Kite immediately.'}}
+finally{if(id===stateRequest)checking=false}
+}
 let submitting=false
 async function send(d){
 if(d.mode){
@@ -263,7 +270,9 @@ const paintPanel=setupPanel({desk:true,reset:()=>{if(applied)resetPlan()},apply:
 }})
 
 function instrument(){return /^(NSE|BSE):[A-Z0-9&-]{1,20}$/.test(field.value)?field.value.split(':')[1]:''}
+function deskVisible(){return !document.hidden&&!el('desk').hidden}
 async function sync(){
+ if(!deskVisible())return
  const name=instrument()
  paintPanel(marketKey());if(!name){el('pair').replaceChildren();return}
  showPair(name);await pairPrices(name);if(instrument()===name){showPair(name);paintPanel(marketKey())}
@@ -278,8 +287,12 @@ el('stock').oninput=changeStock
 el('exchange').onchange=changeStock
 for(const name of 'RELIANCE TCS HDFCBANK INFY ICICIBANK SBIN ITC BHARTIARTL LT AXISBANK WIPRO MARUTI POWERGRID NTPC HCLTECH COALINDIA ULTRACEMCO TECHM ADANIPORTS'.split(' '))el('stocks').append(new Option(name,name))
 summary()
-sync();setInterval(sync,15000);setInterval(()=>{if(instrument()){showPair(instrument());paintPanel(marketKey())}},3000)
-el('halt').onclick=()=>send({action:'halt',tag:el('halt').dataset.tag});setInterval(refresh,4000)
+setInterval(sync,15000);setInterval(()=>{if(deskVisible()&&instrument()){showPair(instrument());paintPanel(marketKey())}},3000)
+el('halt').onclick=()=>send({action:'halt',tag:el('halt').dataset.tag});setInterval(()=>{if(!document.hidden&&!checking)refresh()},4000)
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)return
+ refresh();sync()
+})
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 </script>
 <script>
@@ -348,4 +361,8 @@ if(window.rights){
 <script src="/portal.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/scanner.js"></script>
-<script>refresh()</script>
+<script>
+function enterDesk(){if(deskVisible())sync()}
+window.addEventListener('hashchange',enterDesk)
+if(!document.hidden){refresh();enterDesk()}
+</script>

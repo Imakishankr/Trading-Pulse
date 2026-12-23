@@ -242,6 +242,8 @@ class Web(Handler):
         return self.headers.get('Host') in ('127.0.0.1:8770','localhost:8770','127.0.0.1:8771')
     def reply(self,status,body=b'',kind='application/json',cookie=None):
         self.send_response(status)
+        if status==200 and self.path in ('/overview','/scanner','/view/data','/dashboard.js','/dashboard.css','/portal.js','/scanner.js','/view/app.js','/view/app.css'):
+            body=self.market_body(body)
         self.send_header('Content-Type',kind+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
         self.send_header('X-Frame-Options','DENY')
@@ -278,7 +280,10 @@ class Web(Handler):
             if self.path in ('/scanner','/scanner.js') and 'scanner' not in rights:return self.reply(403)
             if self.path=='/overview' and 'dashboard' not in rights:return self.reply(403)
             if self.path=='/scanner':
-                return self.reply(200,json.dumps(scanner.snapshot(),allow_nan=False).encode())
+                scan=scanner.snapshot()
+                if scan.get('version') and self.headers.get('X-Pulse-Scan')==scan['version']:
+                    scan.pop('rows')
+                return self.reply(200,json.dumps(scan,allow_nan=False,separators=(',',':')).encode())
             if self.path=='/overview':
                 return self.reply(200,json.dumps(dashboard.overview(),allow_nan=False).encode())
             if self.path in ('/dashboard.css','/dashboard.js','/scanner.js'):

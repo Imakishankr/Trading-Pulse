@@ -17,6 +17,9 @@ class Portal(BaseHTTPRequestHandler):
         if IPv4Address(self.client_address[0]) not in srv.allowed or self.headers.get('Host')!=srv.host:
             return self.send_error(403)
         headers={'Host':'127.0.0.1:8771','X-Wifi':'1','Cookie':self.headers.get('Cookie','')}
+        headers['Accept-Encoding']=self.headers.get('Accept-Encoding','identity')
+        if self.path=='/scanner' and self.headers.get('X-Pulse-Scan'):
+            headers['X-Pulse-Scan']=self.headers['X-Pulse-Scan'][:1024]
         body=None
         if self.command=='POST':
             if (self.path not in POST or self.headers.get('Origin')!='https://'+srv.host
@@ -36,6 +39,9 @@ class Portal(BaseHTTPRequestHandler):
             data=res.read(12000001)
             if len(data)>12000000:return self.send_error(502)
             self.send_response(res.status)
+            self.send_header('Vary','Accept-Encoding')
+            if res.getheader('Content-Encoding')=='gzip':
+                self.send_header('Content-Encoding','gzip')
             self.send_header('Content-Type',res.getheader('Content-Type','application/json'))
             if res.getheader('Set-Cookie'):
                 self.send_header('Set-Cookie',res.getheader('Set-Cookie')+'; Secure')

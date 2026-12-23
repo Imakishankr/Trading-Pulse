@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 1.0.1 — 23 December 2026
+
+- Load daily history for the selected stock, share simultaneous requests and reuse unchanged chart analysis.
+- Pause hidden browser refreshes and skip dashboard and desk requests on unrelated screens.
+- Compress eligible public market data and scripts over desktop and HTTPS. Return compact scanner status when neither results nor eligibility changed.
+- Added request-count and concurrency checks. Restart the Windows relay after upgrading Ubuntu.
+
 ## 1.0.0 — 23 December 2026
 
 - Added daily candlestick patterns, rolling support and resistance, and sortable strategy rankings.

@@ -79,6 +79,7 @@ window.addEventListener('pulseState',e=>{
  $('armed').className=s.armed?'bad':'good'
 })
 function tick(){
+ if(document.hidden)return
  const t=now(),d=new Date(t*1000)
  $('localTime').textContent=d.toLocaleString('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).toUpperCase()+' IST'
  if(!data)return
@@ -197,7 +198,7 @@ function render(){
  $('feeds').replaceChildren(...[...d.indices,...d.sectors].map(r=>{const row=node('div',r.name);row.append(node('span',status(r),r.failed||!r.stamp||now()-r.stamp>30?'warn':'good'));return row}))
 }
 async function load(){
- if(busy||window.rights&&!rights.includes('dashboard'))return
+ if(document.hidden||(!viewer&&$('overview').hidden&&$('system').hidden)||busy||window.rights&&!rights.includes('dashboard'))return
  clearTimeout(timer);busy=true
  try{
   const r=await fetch(viewer?'/view/data':'/overview',{signal:AbortSignal.timeout(7000)})
@@ -214,6 +215,11 @@ $('compareIndex').onclick=()=>{multiple=true;benchmarksIfReady()}
 function benchmarksIfReady(){if(data){benchmarks();plot()}}
 $('zoom').onclick=e=>{if(e.target.dataset.min!=null){span=+e.target.dataset.min;for(const b of $('zoom').querySelectorAll('button'))b.classList.toggle('chosen',+b.dataset.min===span);plot()}}
 $('reload').onclick=load
-window.addEventListener('hashchange',route);window.addEventListener('resize',plot)
+function resumeOverview(){
+ clearTimeout(timer)
+ if(!document.hidden&&(viewer||!$('overview').hidden||!$('system').hidden))load()
+}
+document.addEventListener('visibilitychange',resumeOverview)
+window.addEventListener('hashchange',()=>{route();resumeOverview()});window.addEventListener('resize',plot)
 route();tick();setInterval(tick,1000);load()
 })()

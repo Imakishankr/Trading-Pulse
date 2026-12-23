@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from threading import Lock, Thread
 import math
+import secrets
 import time
 
 from indicators import evaluate, IST
@@ -67,6 +68,7 @@ def analyze(q):
 
 _lock = Lock()
 _rows = {}
+_generation = secrets.token_hex(8)
 _done = 0
 _busy = False
 _next = 0
@@ -93,19 +95,23 @@ def batch():
 
 
 def snapshot():
-    global _busy, _done
+    global _busy, _done, _generation
     now = int(time.time())
     dt = datetime.fromtimestamp(now, IST)
     with _lock:
         if not _busy and time.monotonic() >= _next:
             _busy = True
+            _generation = secrets.token_hex(8)
             _done = 0
             Thread(target=batch, daemon=True).start()
         rows = [r.copy() for r in _rows.values()]
-        busy, done = _busy, _done
+        busy, done, generation = _busy, _done, _generation
     for r in rows:
         r['recent'] = bool(r.get('stamp') and not r['cached'] and -2 <= now-r['stamp'] <= 30
                            and dt.weekday() < 5 and '09:15' <= dt.strftime('%H:%M') < '15:30')
         r['score'] = r.get('strength', 0) if r['recent'] else 0
     rows.sort(key=lambda r: (-r['score'], -int(r['recent']), r['symbol']))
-    return dict(now=now, done=done, busy=busy, total=len(SYMBOLS), rows=rows)
+    # A completion replaces one row. Freshness can also change between completions.
+    fresh=','.join(r['symbol'] for r in rows if r['recent'])
+    version=f'{generation}-{done}-{fresh}'
+    return dict(now=now, done=done, busy=busy, total=len(SYMBOLS), rows=rows,version=version)

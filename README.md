@@ -2,7 +2,7 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
 
-**[v1.0.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.0.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Release history](CHANGELOG.md)
+**[v1.0.1 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.0.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
@@ -15,6 +15,8 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 **Day 6 deployed · Independent paper portfolios** — Open [My portfolio](http://127.0.0.1:8771/#positions) or select it on the Wi-Fi portal. Each paper user starts with ₹1,00,000 in simulated cash. View equity, available cash, reservations and individual positions. See the [Day 6 guide](docs/journal/day-06.md) for settlement, migration and tests.
 
 **Day 7 deployed · Market intelligence** — The dashboard measures sample breadth and ranks six sectors against NIFTY 50. Stock charts identify daily candle patterns and support and resistance. Strategy lab ranks historical simulations. Create private [Market alerts](http://127.0.0.1:8771/#alerts) or open **Users & permissions → User activity** as the owner. Read the [Day 7 guide](docs/journal/day-07.md) for thresholds, data limits and tests.
+
+**v1.0.1 · Performance** — Chart history loads on selection. Hidden tabs pause routine polling. When you return, refreshes resume. Ubuntu continues running paper strategies and alerts independently of the browser. See [performance checks](docs/performance.md).
 
 ## What you can do
 
@@ -64,13 +66,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-1.0.0.tar.gz user@VM_IP:
+    scp pulse-1.0.1.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-1.0.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-1.0.1.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -101,7 +103,7 @@ Every signed-in account has stock charts. Only the owner can manage users, use K
 
 Keep the loopback SSH tunnel open and use http://127.0.0.1:8771 on the host. On Windows, set mobile.local.json to the host address and trusted subnet, for example `{"host":"192.0.2.10","subnet":"192.0.2.0/24"}`. Allow TCP 8780 only for this program and subnet. Never forward it to the internet.
 
-For v1.0.0 update both Ubuntu and Windows. Restart the Windows wifi.py relay after updating to enable the new alerts route. Keep an existing valid certificate. For a new installation run python wifi_cert.py with cryptography installed once, then python wifi.py. Use https://192.0.2.10:8780 with your own IP. The self-signed server certificate lasts 180 days. Verify the SHA-256 fingerprint against the host and configure device trust before signing in. Share only the public portal.crt from the Windows LocalAppData PulseTLS folder. Never share portal.key. If a device cannot trust a self-signed leaf, use a trusted LAN certificate with the correct IP and matching key. Retire the old HTTP relay before starting HTTPS.
+For v1.0.1 update both Ubuntu and Windows. Restart the Windows wifi.py relay after updating to enable compressed transfers and scanner updates. Keep an existing valid certificate. For a new installation run python wifi_cert.py with cryptography installed once, then python wifi.py. Use https://192.0.2.10:8780 with your own IP. The self-signed server certificate lasts 180 days. Verify the SHA-256 fingerprint against the host and configure device trust before signing in. Share only the public portal.crt from the Windows LocalAppData PulseTLS folder. Never share portal.key. If a device cannot trust a self-signed leaf, use a trusted LAN certificate with the correct IP and matching key. Retire the old HTTP relay before starting HTTPS.
 
 ## Day 3 scanner
 
@@ -126,7 +128,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.0.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.0.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

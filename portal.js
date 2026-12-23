@@ -100,13 +100,14 @@
   }
   if(!selectedList().length)box.append(node('span','Select an exchange and ticker below, then save the stock.','muted'))
  }
+ const watching=()=>deskVisible()&&!el('watch').hidden
  async function scan(){
   drawTiles()
-  if(watchBusy)return
+  if(watchBusy||!watching())return
   watchBusy=true
   try{
    const queue=selectedList().map(key)
-   await Promise.all([0,1].map(async()=>{while(queue.length)await getPrice(queue.shift())}))
+   await Promise.all([0,1].map(async()=>{while(queue.length&&watching())await getPrice(queue.shift())}))
   }finally{watchBusy=false;drawTiles()}
  }
  function paintJournal(){
@@ -173,8 +174,11 @@
  el('stock').addEventListener('input',drawTiles)
  el('exchange').addEventListener('change',drawTiles)
  el('strategyPanel').addEventListener('rulesChanged',drawTiles)
- setInterval(scan,30000)
- setInterval(drawTiles,5000)
+ function resumeWatch(){if(watching())scan()}
+ setInterval(resumeWatch,30000)
+ setInterval(()=>{if(watching())drawTiles()},5000)
+ window.addEventListener('hashchange',()=>setTimeout(resumeWatch,0))
+ document.addEventListener('visibilitychange',resumeWatch)
  let holdings=[]
  function drawHoldings(){
   const filter=el('holdingFilter').value,box=el('holdingRows')
@@ -200,9 +204,10 @@
   if(!cards.length)box.append(node('p',holdings.length?'No trades match this status.':'No active paper trades. Start a strategy from Trade ticket.','muted'))
  }
  el('holdingFilter').onchange=drawHoldings
+ let holdingKey=''
  window.updatePortfolio=async s=>{
-  holdings=s.positions||[]
-  drawHoldings()
+  const current=JSON.stringify(s.positions||[])
+  if(current!==holdingKey){holdingKey=current;holdings=s.positions||[];drawHoldings()}
   const open=s.phase==='Open'&&!s.live,box=el('openAnalysis')
   box.textContent=''
   if(open){

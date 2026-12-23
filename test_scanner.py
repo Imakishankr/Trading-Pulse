@@ -43,7 +43,10 @@ with patch.object(s,'SYMBOLS',['A','B','C']),patch.object(s,'public_quote',fake)
     snap=s.snapshot()
     assert snap['done']==3 and [r['score'] for r in snap['rows']]==[8,0,0]
     clock.return_value+=31
-    assert all(not r['score'] for r in s.snapshot()['rows'])
+    stale=s.snapshot()
+    assert stale['version']!=snap['version']
+    assert all(not r['score'] for r in stale['rows'])
+    assert stale['version']==s.snapshot()['version']
 
 guard=Path('upgrade.sh').read_text().split("<<'PY'")[1].split('\nPY')[0]
 guard=guard[guard.index('cancelled_paper'):]

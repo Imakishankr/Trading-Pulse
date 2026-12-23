@@ -87,23 +87,25 @@
   }
   el('scanRows').replaceChildren(...cards)
  }
- let loaded=0,lastData
+ let loaded=0,lastData,version
  async function poll(){
   clearTimeout(next)
   if(!active()||busy)return
   busy=true
   try{
-   const res=await fetch('/scanner',{signal:AbortSignal.timeout(6000)})
+   const res=await fetch('/scanner',{headers:version?{'X-Pulse-Scan':version}:{},signal:AbortSignal.timeout(6000)})
    if(res.status===401){location.replace('/');return}
    if(!res.ok)throw Error()
    const data=await res.json()
-   const key=JSON.stringify(data.rows)
-   rows=data.rows;received=data.now;loaded=performance.now()
+   if(Array.isArray(data.rows)){rows=data.rows;version=data.version}
+   else if(!version||version!==data.version)throw Error()
+   const key=version||JSON.stringify(rows)
+   received=data.now;loaded=performance.now()
    el('scanStatus').textContent=(data.busy?'Scanning ':'Checked ')+data.done+'/'+data.total+' · '+date(received)+' IST'
    const viewKey=key+el('listName').value+Math.floor(received/300)
    if(viewKey!==lastData){draw();lastData=viewKey}
   }catch{
-   lastData=null;rows=[];draw();el('scanStatus').textContent='Scan unavailable · retrying'
+   lastData=null;version=null;rows=[];draw();el('scanStatus').textContent='Scan unavailable · retrying'
   }finally{busy=false;if(active())next=setTimeout(poll,3000)}
  }
  el('scanSearch').oninput=draw

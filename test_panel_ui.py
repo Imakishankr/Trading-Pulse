@@ -21,6 +21,8 @@ window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({context:{score:60
 </script>"""
 html=html.replace('<script src="/dashboard.js"></script>',fixture+'<script>'+read('dashboard.js')+'</script>')
 html+="""<script>
+// Seed the two quotes for the synchronous panel assertions below.
+getPrice('RELIANCE.NS');getPrice('RELIANCE.BO')
 setTimeout(()=>{
  function check(ok,why){if(!ok)throw Error(why)}
  check(document.querySelectorAll('.bench').length===3,'benchmarks')
@@ -78,6 +80,19 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.goto(file.as_uri())
         page.wait_for_timeout(800)
         assert page.title()=='PASS panel' and not errors,(width,page.title(),errors)
+        page.evaluate("""async()=>{
+         const orig=window.fetch
+         const seen=[]
+         window.fetch=(p,o)=>{seen.push(p);return orig(p,o)}
+         Object.defineProperty(document,'hidden',{configurable:true,value:true})
+         document.dispatchEvent(new Event('visibilitychange'))
+         await sync()
+         if(seen.length)throw Error('hidden desk request')
+         delete document.hidden
+         document.dispatchEvent(new Event('visibilitychange'))
+         if(!seen.includes('/state'))throw Error('missing resume check')
+         window.fetch=orig
+        }""")
         page.evaluate("window.realFetch=window.fetch;window.fetch=async(p,o)=>({ok:true,json:async()=>[]})")
         page.click('#manageUsers',timeout=3000)
         assert page.locator('#grants input').count()==5

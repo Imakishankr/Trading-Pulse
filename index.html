@@ -45,17 +45,23 @@
 <p>One position at a time. Unaffordable entries are skipped. Any remaining position closes at the final test close. Equity includes open positions at each close. Drawdown measures the largest percentage fall from a previous equity peak. Costs use a flat fee and adverse slippage per fill (1 bp = 0.01%). Defaults are examples. No additional taxes, dividends or corporate-action adjustments are modeled. Historical results cannot predict future returns.</p></details>
 <details><summary>Simulated trades</summary><div class=scroll><table id=log></table></div></details>
 </div></section>
-<footer>Yahoo Finance · Prices may be delayed. Today's candle can change. Daily history refreshes every five minutes. Watchlist prices refresh about once a minute. Signals are experimental. Charts do not submit orders. See Strategy lab for cost assumptions.</footer></div></main>
+<footer>Yahoo Finance · Prices may be delayed. Today's candle can change. Selected history refreshes every five minutes. Watchlist sparklines use saved daily history until selected. Watchlist prices refresh about once a minute. Signals are experimental. Charts do not submit orders. See Strategy lab for cost assumptions.</footer></div></main>
 <script src="snapshot.js"></script><script>
 const $=id=>document.getElementById(id), data=window.seed, online=['http:','https:'].includes(location.protocol), fmt=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), pct=n=>(n>0?'+':'')+n.toFixed(2)+'%',color=n=>n>0?'up':n<0?'down':'',failed=new Set,updated=new Set
-let exchange='NS',key='RELIANCE.NS',period=1,busy=false
+let exchange='NS',key='RELIANCE.NS',period=1
 const keys=()=>Object.keys(data).filter(s=>s.endsWith('.'+exchange)), delta=b=>100*(b.at(-1)[4]/b.at(-2)[4]-1)
 function ema(a,n){let v=a[0];return a.map(x=>v+=(x-v)*2/(n+1))}
+const analysisBySeries=new WeakMap()
 function analyze(b,method=0){
+ const cached=analysisBySeries.get(b)
+ if(cached?.[method])return cached[method]
  let p=b.map(v=>v[4]),fast=ema(p,9),slow=ema(p,21),mac=ema(p,12),long=ema(p,26),line=mac.map((x,i)=>x-long[i]),sig=ema(line,9),gain=0,loss=0
  let rsi=p.map((x,i)=>{if(!i)return 50;let d=x-p[i-1],n=Math.min(i,14);gain+=(Math.max(d,0)-gain)/n;loss+=(Math.max(-d,0)-loss)/n;return gain+loss?100*gain/(gain+loss):50})
  let votes=p.map((_,i)=>{let t=Math.sign(fast[i]-slow[i]);return method===1?t:t*(rsi[i]-50)>0&&t*(line[i]-sig[i])>0?t:0})
- return {fast,slow,rsi,line,sig,votes}
+ const result={fast,slow,rsi,line,sig,votes}
+ if(!cached)analysisBySeries.set(b,[])
+ analysisBySeries.get(b)[method]=result
+ return result
 }
 function tabs(id,opts,current,fn){$(id).replaceChildren(...Object.entries(opts).map(([v,t])=>{let b=document.createElement('button');b.textContent=t;b.className=v==current?'on':'';b.onclick=()=>fn(v);return b}))}
 const paintPanel=typeof setupPanel==='function'?setupPanel():()=>{}
@@ -67,7 +73,8 @@ function render(){
  let b=data[s].bars,q=prices[s],d=q?percent(q)??0:delta(b),btn=document.createElement('button'),points=b.slice(-28).map(v=>v[4]),lo=Math.min(...points),hi=Math.max(...points)
  btn.className='stock '+(key===s?'active':'')
  btn.innerHTML='<span><b></b><small>'+(q?ageLabel(q):'Daily '+b.at(-1)[0].slice(5))+'</small></span><svg width="54" height="30"><polyline fill="none" stroke="'+(d>=0?'#42e1b0':'#ff788b')+'" stroke-width="1.6" points="'+points.map((x,i)=>[i*1.9,27-24*(x-lo)/(hi-lo||1)].join(',')).join(' ')+'"/></svg><span>'+fmt(q?.price??b.at(-1)[4])+'<small class="'+color(d)+'">'+pct(d)+'</small></span>'
- btn.querySelector('b').textContent=s.split('.')[0];btn.onclick=()=>{key=s;render();syncSelected()};return btn}))
+ btn.title='Daily sparkline through '+b.at(-1)[0]+' · Select to load history'
+ btn.querySelector('b').textContent=s.split('.')[0];btn.onclick=()=>{key=s;render();refresh();syncSelected()};return btn}))
  let x=data[key],b=x.bars,last=b.at(-1),a=analyze(b),v=a.votes.at(-1),q=prices[key],d=q?percent(q):delta(b)
  showPair(key.split('.')[0]);paintPanel(key)
  $('interval').textContent=intraday()?'1-minute candles · IST':'Daily candles'
@@ -79,7 +86,11 @@ function render(){
  $('source').textContent=intraday()?'1-minute bars · '+q.day+' · '+q.minutes.length+' candles · Daily indicators below':(period===1?'Intraday unavailable · Showing daily history · ':'')+(failed.has(key)?'Update failed · Cached':updated.has(key)?'Fetched':'Saved snapshot')+' '+new Date(x.at*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · '+Math.min(period===1?63:period,b.length)+' sessions'
  let gap=a.fast.at(-1)-a.slow.at(-1),r=a.rsi.at(-1),h=a.line.at(-1)-a.sig.at(-1)
  $('cards').innerHTML=[['EMA spread',gap,'9 minus 21',gap],['RSI (14)',r,r>=70?'Overbought':r<=30?'Oversold':'Middle range',r-50],['MACD histogram',h,'12 / 26 / 9',h]].map(([t,n,l,c])=>'<article><small>'+t+'</small><b class="'+color(c)+'">'+fmt(n)+'</b><small>'+l+'</small></article>').join('')
- draw();simulate(b)
+ draw()
+ const dateKey=new Date(Date.now()+19800000).toISOString().slice(0,10)
+ if(lastSeries!==b||lastDay!==dateKey||lastFailed!==failed.has(key)){
+  simulate(b);lastSeries=b;lastDay=dateKey;lastFailed=failed.has(key)
+ }
 }
 function intraday(){return period===1&&prices[key]?.minutes?.length}
 function draw(mouse){
@@ -228,38 +239,59 @@ function simulate(b){
 }
 $('rankBy').onchange=()=>simulate(data[key].bars)
 $('settings').oninput=()=>simulate(data[key].bars)
+let lastSeries,lastDay,lastFailed,historyTime=new Map(),loadingHistory=new Map()
 async function update(s){
+ if(loadingHistory.has(s))return loadingHistory.get(s)
+ const request=loadHistory(s)
+ loadingHistory.set(s,request)
+ try{return await request}finally{loadingHistory.delete(s)}
+}
+async function loadHistory(s){
  try{let res=await fetch('/quote/'+s,{signal:AbortSignal.timeout(18000)});if(!res.ok)throw Error()
  let x=await res.json();if(data[s]&&x.bars.at(-1)[0]<data[s].bars.at(-1)[0])throw Error()
- data[s]=x;updated.add(s);failed.delete(s);return true
+ data[s]=x;historyTime.set(s,Date.now());updated.add(s);failed.delete(s);return true
  }catch{failed.add(s);return false}
 }
-async function refresh(){
+async function refresh(force=false){
  if(!online){$('status').textContent='Offline snapshot';$('refresh').disabled=true;return}
- if(busy)return
- busy=true;$('status').textContent='Refreshing…';$('refresh').disabled=true
- let queue=[...new Set([key,...Object.keys(data)])]
- await Promise.all(Array.from({length:4},async()=>{while(queue.length)await update(queue.shift())}))
- busy=false;$('refresh').disabled=false;$('status').textContent=Object.keys(data).some(s=>failed.has(s))?'Some quotes cached':'Auto · 5 min';render()
+ if(document.hidden)return
+ const selected=key
+ if(force||Date.now()-(historyTime.get(selected)||0)>=270000){
+  $('status').textContent='Refreshing…';$('refresh').disabled=true
+  await update(selected)
+ }
+ if(selected!==key)return
+ $('refresh').disabled=false
+ $('status').textContent=failed.has(key)?'History cached':'Auto · 5 min'
+ if(!document.hidden)render()
 }
 $('add').onsubmit=async e=>{e.preventDefault();let s=$('ticker').value.toUpperCase()+'.'+exchange
  if(!online&&!data[s]){$('msg').textContent='Run Start.cmd to add stocks';return}
  $('msg').textContent='Looking up…'
- if(data[s]||await update(s)){exchange=s.split('.')[1];key=s;$('ticker').value='';$('msg').textContent='';render()}
+ if(data[s]||await update(s)){exchange=s.split('.')[1];key=s;$('ticker').value='';$('msg').textContent='';render();refresh();syncSelected()}
  else $('msg').textContent='Ticker unavailable or insufficient history.'
 }
-$('refresh').onclick=refresh;$('chart').onpointermove=e=>draw(e.offsetX);$('chart').onpointerleave=()=>draw();window.onresize=()=>draw()
-async function syncSelected(){
- if(!online)return
- const name=key.split('.')[0];await pairPrices(name)
- if(key.split('.')[0]===name)render()
+$('refresh').onclick=()=>refresh(true)
+let frame=0,mouseX
+function scheduleChart(x){
+ mouseX=x
+ if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(!document.hidden)draw(mouseX)})
 }
+$('chart').onpointermove=e=>scheduleChart(e.offsetX)
+$('chart').onpointerleave=window.onresize=()=>scheduleChart()
+async function syncSelected(){
+ if(!online||document.hidden)return
+ const name=key.split('.')[0];await pairPrices(name)
+ if(!document.hidden&&key.split('.')[0]===name)render()
+}
+let listRun=0
 async function syncList(){
- if(!online)return
+ if(!online||document.hidden)return
+ const run=++listRun
  const queue=keys().filter(s=>s!==key)
  await syncSelected()
- await Promise.all([1,2].map(async()=>{while(queue.length)await getPrice(queue.shift())}))
- render()
+ await Promise.all([1,2].map(async()=>{while(queue.length&&!document.hidden&&run===listRun)await getPrice(queue.shift())}))
+ if(!document.hidden&&run===listRun)render()
 }
 async function initialStock(){
  const requested=location.hash.slice(1)
@@ -270,6 +302,16 @@ async function initialStock(){
  render();refresh();syncList()
  if(requested==='lab')$('lab').scrollIntoView()
 }
-initialStock();setInterval(()=>paintPanel(key),3000);setInterval(refresh,300000);setInterval(syncSelected,15000);setInterval(syncList,60000)
+let initialized=false
+function resumeCharts(){
+ if(document.hidden){listRun++;return}
+ if(!initialized){initialized=true;initialStock()}
+ else{refresh();syncList()}
+}
+document.addEventListener('visibilitychange',resumeCharts)
+resumeCharts()
+setInterval(()=>{if(!document.hidden)paintPanel(key)},3000)
+setInterval(()=>refresh(true),300000)
+setInterval(syncSelected,15000);setInterval(syncList,60000)
 
 </script></html>

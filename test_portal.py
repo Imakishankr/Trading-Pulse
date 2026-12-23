@@ -49,6 +49,26 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         session=remote('/login',204,dict(name='remote',password='temporary-only-test'))
         assert '; Secure' in session
         remote('/users',200,cookie=session.split(';')[0])
+        import gzip
+        def transfer(path,encoding,token=''):
+            c=HTTPConnection(*relay.server_address)
+            c.request('GET',path,headers={'Host':relay.host,'Cookie':session.split(';')[0],
+                      'Accept-Encoding':encoding,'X-Pulse-Scan':token})
+            res=c.getresponse()
+            body=res.read()
+            assert res.status==200 and len(body)==int(res.getheader('Content-Length'))
+            c.close()
+            return res.getheader('Content-Encoding'),body
+        for url in ['/charts','/dashboard.js','/prices.js']:
+            enc,body=transfer(url,'br, gzip')
+            plain,original=transfer(url,'gzip;q=0')
+            assert enc=='gzip' and not plain and gzip.decompress(body)==original
+            assert len(body)<len(original)
+        assert not transfer('/state','gzip')[0]
+        with patch('scanner.snapshot',side_effect=lambda:dict(rows=[dict(symbol='INFY')],version='v1',now=42)):
+            assert json.loads(transfer('/scanner','identity')[1])['rows']
+            assert 'rows' not in json.loads(transfer('/scanner','identity','v1')[1])
+            assert json.loads(transfer('/scanner','identity','old')[1])['rows']
         relay.shutdown()
         owner.account.unlink()
     assert b'Sign in' in call('/')
