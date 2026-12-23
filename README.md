@@ -14,7 +14,7 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 
 **Day 6 deployed · Independent paper portfolios** — Open [My portfolio](http://127.0.0.1:8771/#positions) or select it on the Wi-Fi portal. Each paper user starts with ₹1,00,000 in simulated cash. View equity, available cash, reservations and individual positions. See the [Day 6 guide](docs/journal/day-06.md) for settlement, migration and tests.
 
-**Day 7 · Market intelligence** — The dashboard measures sample breadth and ranks six sectors against NIFTY 50. Stock charts identify daily candle patterns and support and resistance. Strategy lab ranks historical simulations. Create private [Market alerts](http://127.0.0.1:8771/#alerts) or open **Users & permissions → User activity** as the owner. Read the [Day 7 guide](docs/journal/day-07.md) for thresholds, data limits and tests.
+**Day 7 deployed · Market intelligence** — The dashboard measures sample breadth and ranks six sectors against NIFTY 50. Stock charts identify daily candle patterns and support and resistance. Strategy lab ranks historical simulations. Create private [Market alerts](http://127.0.0.1:8771/#alerts) or open **Users & permissions → User activity** as the owner. Read the [Day 7 guide](docs/journal/day-07.md) for thresholds, data limits and tests.
 
 ## What you can do
 

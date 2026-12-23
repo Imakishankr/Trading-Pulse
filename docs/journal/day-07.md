@@ -40,3 +40,13 @@ The searchable activity history records successful sign-ins and explicit sign-ou
 Update the VM package with the guarded installer. Update the Windows checkout and restart wifi.py so the relay allows authenticated POST requests to /alerts. Keep the existing TLS key and certificate. Verify both entry points and confirm signed-out access to alerts is rejected.
 
 Run the [CI workflow](../../.github/workflows/check.yml). test_intelligence.py covers coverage thresholds, sector ordering, validation, cached quotes, shared fetches, restart and concurrent removal. test_portal.py checks account isolation and relay authorization. test_ui.py exercises candle shapes, prior-only levels and ranked strategy selection. test_panel_ui.py exercises dashboard context, owner activity and alert forms at four widths.
+
+## Verification and release
+
+All 13 local suites and seven Ubuntu staging suites passed. GitHub checks passed on the [branch](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51253030574), main and the v1.0.0 tag for commit be12e36. The release includes the archive and SHA-256 checksum. A public data check returned eligible observations for all 20 sample stocks and six sector indices.
+
+The guard initially blocked installation because paper trades were active. After the user managed those positions, the guard passed. A private state backup and application backup were made before the service upgrade. Ubuntu reported v1.0.0 active and enabled. Ten installed application files matched the staged package.
+
+The Windows HTTPS relay was restarted with the new alert route. Both login pages responded. Anonymous account, portfolio and alert requests returned HTTP 401 on desktop and Wi-Fi. The desktop chart contained the candle study and ranking controls. The Wi-Fi chart required sign-in.
+
+Browser tests used mocked data at phone and desktop widths. Signed-in testing on a physical phone and a real market-triggered alert in a production account remain unverified. Broker execution remains mock-tested only.
