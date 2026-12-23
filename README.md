@@ -2,13 +2,13 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists, a paper journal and a single strategy slot.
 
-**[v0.6.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.6.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Release history](CHANGELOG.md)
+**[v0.7.0 prerelease](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v0.7.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
 **Day 3 deployed · v0.6.0** — The NIFTY 50 scanner and paper review are available on PC and trusted Wi-Fi devices. The owner manages [users and permissions](#users-and-permissions). See the [Day 3 checklist](docs/journal/day-03.md#deployment-checklist) for verification and remaining device checks.
 
-**Day 4 proposed** — Historical strategy comparisons with trading costs, drawdown and performance analysis.
+**Day 4 · Strategy lab** — Open [Strategy lab](http://127.0.0.1:8771/charts#lab) from the portal on PC or use the same menu on Wi-Fi. Choose the stock and exchange above the chart. Compare three long-only rules against buy and hold, change costs and export simulated trades. See the [method and limitations](docs/journal/day-04.md).
 
 ## What you can do
 
@@ -57,13 +57,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-0.6.0.tar.gz user@VM_IP:
+    scp pulse-0.7.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-0.6.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-0.7.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -100,7 +100,7 @@ Run python wifi_cert.py with cryptography installed once, then python wifi.py. U
 
 Sign in on PC or Wi-Fi with Scanner permission and open **Stock scanner**. Search for a symbol or select a filter. Expand a result for individual votes and candle times. **+ Watchlist** saves to the list selected in Watchlists. **Paper review** opens a fresh Trend + RSI review for a ranked bullish stock. Review the levels before applying a plan and starting a paper strategy.
 
-The scanner shows quote coverage and warm-up progress. Rankings require 34 complete five-minute candles, available from 12:05 IST at the earliest. Read the [method and limitations](docs/journal/day-03.md) before interpreting a score. The shared Wi-Fi dashboard continues to show public market data only.
+The scanner shows quote coverage and warm-up progress. Rankings require 34 complete five-minute candles, available from 12:05 IST at the earliest. Read the [method and limitations](docs/journal/day-03.md) before interpreting a score. The Wi-Fi portal follows the same account permissions as the desktop.
 
 ## Development and packaging
 
@@ -114,9 +114,9 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
     python test_indicators.py
     python test_mobile.py
 
-For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
+For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.6.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-0.7.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

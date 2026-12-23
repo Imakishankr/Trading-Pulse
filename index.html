@@ -14,17 +14,39 @@
 <div class=row><small style="color:#7aaaff">━ EMA 9</small><small style="color:#ffc070">━ EMA 21</small><small><span id=interval>Daily candles</span> · Volume</small></div>
 <div id=info></div><canvas id=chart></canvas><small id=source></small></section>
 <div id=strategyPanel></div><div id=cards></div>
-<section><div class=row><h3>Daily strategy backtest</h3><small>Long only · 1 share</small><select class=end id=mode><option>Trend + momentum</option><option>EMA only</option></select></div><div id=stats class=row></div><details><summary>Strategy rules & simulated trades</summary><div id=rules></div><table id=log></table></details></section>
-<footer>Yahoo Finance · Prices may be delayed. Today's candle can change. Daily history refreshes every five minutes. Watchlist prices refresh about once a minute. Signals are experimental. Charts do not submit orders. Returns exclude fees, taxes, slippage and dividends.</footer></div></main>
+<section id=lab>
+<style>
+#lab{min-width:0;padding:18px;scroll-margin-top:16px}#lab label{display:grid;gap:5px;font-size:12px;color:#adbed4}#lab input,#lab select{color:#edf4ff;max-width:100%}#lab input{width:118px}#lab input:invalid{border-color:var(--r)}#lab [hidden]{display:none}
+#lab .scroll{overflow:auto;margin:14px 0}#lab table{width:100%;white-space:nowrap;border-collapse:collapse}#lab th,#lab td{text-align:right;padding:10px;border-bottom:1px solid var(--b)}#lab th{font-weight:500;color:#9fb5cd}#lab tr>:first-child{text-align:left}#lab tr.selected{background:#16362f}#lab p{line-height:1.6;color:#b0c2da}#lab svg{width:100%;height:130px;display:block;background:#0b131f;border-radius:10px;margin:10px 0}#lab label:first-child{max-width:100%}
+</style>
+<div class=row><h3>Strategy lab</h3><small>Daily · Long only · Simulation</small><button id=download class=end>Export trades ↓</button></div>
+<div class=row id=settings>
+<label>Inspect strategy<select id=mode><option>Trend + momentum</option><option>EMA only</option><option>20 / 10 breakout</option><option>Buy and hold</option></select></label>
+<label>Sessions<select id=windowSize><option value=63>Last 63</option><option value=126>Last 126</option><option value=999 selected>All available</option></select></label>
+<label>Starting cash ₹<input type=number id=cash min=1 max=100000000 step=1 value=100000 required></label>
+<label>Shares per trade<input type=number id=units min=1 max=10000 step=1 value=1 required></label>
+<label>Fees ₹ / order<input type=number id=fees min=0 max=10000 step=0.01 value=0 required></label>
+<label>Slippage bps / side<input type=number id=slip min=0 max=500 step=0.1 value=5 required></label>
+</div>
+<p id=sample role=status></p>
+<div id=results>
+<div class=scroll><table><thead><tr><th>Strategy</th><th>Net ₹</th><th>Return</th><th>Max drawdown</th><th>Trades</th><th>Win rate</th><th>Costs ₹</th></tr></thead><tbody id=compareRows></tbody></table></div>
+<div class=row id=stats></div><svg id=curve viewBox="0 0 800 130" preserveAspectRatio=none role=img aria-label="Selected equity by session against starting cash"></svg>
+<small id=caption></small>
+<details><summary>Rules and assumptions</summary><p>Signals use the previous close. Trades fill at the next available open. Trend requires EMA 9 above EMA 21, RSI 14 above 50 and MACD 12/26 above its 9-session signal. Exit when all reverse. EMA alone uses the same averages. Breakout buys above the prior 20 highs and exits below the prior 10 lows. Buy and hold enters at the first test open.</p>
+<p>One position at a time. Unaffordable entries are skipped. Any remaining position closes at the final test close. Equity includes open positions at each close. Drawdown measures the largest percentage fall from a previous equity peak. Costs use a flat fee and adverse slippage per fill (1 bp = 0.01%). Defaults are examples. No additional taxes, dividends or corporate-action adjustments are modeled. Historical results cannot predict future returns.</p></details>
+<details><summary>Simulated trades</summary><div class=scroll><table id=log></table></div></details>
+</div></section>
+<footer>Yahoo Finance · Prices may be delayed. Today's candle can change. Daily history refreshes every five minutes. Watchlist prices refresh about once a minute. Signals are experimental. Charts do not submit orders. See Strategy lab for cost assumptions.</footer></div></main>
 <script src="snapshot.js"></script><script>
-const $=id=>document.getElementById(id), data=window.seed, online=location.protocol==='http:', fmt=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), pct=n=>(n>0?'+':'')+n.toFixed(2)+'%',color=n=>n>0?'up':n<0?'down':'',failed=new Set,updated=new Set
+const $=id=>document.getElementById(id), data=window.seed, online=['http:','https:'].includes(location.protocol), fmt=n=>n.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), pct=n=>(n>0?'+':'')+n.toFixed(2)+'%',color=n=>n>0?'up':n<0?'down':'',failed=new Set,updated=new Set
 let exchange='NS',key='RELIANCE.NS',period=1,busy=false
 const keys=()=>Object.keys(data).filter(s=>s.endsWith('.'+exchange)), delta=b=>100*(b.at(-1)[4]/b.at(-2)[4]-1)
 function ema(a,n){let v=a[0];return a.map(x=>v+=(x-v)*2/(n+1))}
-function analyze(b){
+function analyze(b,method=0){
  let p=b.map(v=>v[4]),fast=ema(p,9),slow=ema(p,21),mac=ema(p,12),long=ema(p,26),line=mac.map((x,i)=>x-long[i]),sig=ema(line,9),gain=0,loss=0
  let rsi=p.map((x,i)=>{if(!i)return 50;let d=x-p[i-1],n=Math.min(i,14);gain+=(Math.max(d,0)-gain)/n;loss+=(Math.max(-d,0)-loss)/n;return gain+loss?100*gain/(gain+loss):50})
- let votes=p.map((_,i)=>{let t=Math.sign(fast[i]-slow[i]);return $('mode').selectedIndex?t:t*(rsi[i]-50)>0&&t*(line[i]-sig[i])>0?t:0})
+ let votes=p.map((_,i)=>{let t=Math.sign(fast[i]-slow[i]);return method===1?t:t*(rsi[i]-50)>0&&t*(line[i]-sig[i])>0?t:0})
  return {fast,slow,rsi,line,sig,votes}
 }
 function tabs(id,opts,current,fn){$(id).replaceChildren(...Object.entries(opts).map(([v,t])=>{let b=document.createElement('button');b.textContent=t;b.className=v==current?'on':'';b.onclick=()=>fn(v);return b}))}
@@ -49,7 +71,7 @@ function render(){
  $('source').textContent=intraday()?'1-minute bars · '+q.day+' · '+q.minutes.length+' candles · Daily indicators below':(period===1?'Intraday unavailable · Showing daily history · ':'')+(failed.has(key)?'Update failed · Cached':updated.has(key)?'Fetched':'Saved snapshot')+' '+new Date(x.at*1000).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'})+' IST · '+Math.min(period===1?63:period,b.length)+' sessions'
  let gap=a.fast.at(-1)-a.slow.at(-1),r=a.rsi.at(-1),h=a.line.at(-1)-a.sig.at(-1)
  $('cards').innerHTML=[['EMA spread',gap,'9 minus 21',gap],['RSI (14)',r,r>=70?'Overbought':r<=30?'Oversold':'Middle range',r-50],['MACD histogram',h,'12 / 26 / 9',h]].map(([t,n,l,c])=>'<article><small>'+t+'</small><b class="'+color(c)+'">'+fmt(n)+'</b><small>'+l+'</small></article>').join('')
- draw();simulate(b,a.votes)
+ draw();simulate(b)
 }
 function intraday(){return period===1&&prices[key]?.minutes?.length}
 function draw(mouse){
@@ -68,17 +90,88 @@ function draw(mouse){
  if(mouse!=null){g.setLineDash([3,4]);line(X(i),0,X(i),h-22,'#8395ad')}
  $('info').textContent=r[0]+'   ·   '+['O','H','L','C'].map((l,j)=>l+' '+fmt(r[j+1])).join('    ')+'   ·   Vol '+r[5].toLocaleString('en-IN')
 }
-function simulate(b,v){
- let entry=null,total=0,trades=[],wins=0
- for(let i=51;i<b.length;i++){
- let [date,o]=b[i]
- if(!entry&&v[i-1]>0)entry=[date,o]
- else if(entry&&v[i-1]<0){let pnl=o-entry[1];total+=pnl;wins+=pnl>0;trades.push([entry[0],date,fmt(pnl)]);entry=null}
- }
- $('stats').innerHTML=[['Position',entry?'Long @ ₹'+fmt(entry[1]):'Flat'],['Closed P&L','₹'+fmt(total)],['Open P&L',entry?'₹'+fmt(b.at(-1)[4]-entry[1]):'—'],['Trades',trades.length],['Win rate',trades.length?pct(wins/trades.length*100).replace('+',''):'—']].map(([l,n])=>'<div><small>'+l+'</small><b>'+n+'</b></div>').join('')
- $('rules').textContent='From '+b[51][0]+' after 50 warm-up sessions. Bullish when EMA 9 exceeds EMA 21'+($('mode').selectedIndex?'':', RSI exceeds 50 and MACD exceeds its signal line')+'. Bearish when all conditions reverse. Buy on bullish and exit on bearish at the following open. Otherwise hold. Replayed on all loaded daily bars regardless of chart zoom. Latest signal is provisional.'
- $('log').innerHTML='<tr><th align=left>Entry</th><th align=left>Exit</th><th align=left>P&L (₹)</th></tr>'+trades.reverse().map(t=>'<tr><td>'+t.join('</td><td>')+'</td></tr>').join('')
+function dailySignals(b,method){
+ if(method<2)return analyze(b,method).votes
+ if(method===3)return b.map(()=>1)
+ return b.map((bar,i)=>{
+  if(i<20)return 0
+  if(bar[4]>Math.max(...b.slice(i-20,i).map(x=>x[2])))return 1
+  return bar[4]<Math.min(...b.slice(i-10,i).map(x=>x[3]))?-1:0
+ })
 }
+function replayDaily(b,v,start,{cash,units,fees,slip}){
+ const trades=[],curve=[cash],rate=slip/10000
+ let position=null,balance=cash,peak=cash,dd=0,skips=0,costs=0,gross=0
+ function exit(date,price,reason){
+  const raw=(price-position.price)*units
+  const cost=(position.price+price)*units*rate+fees*2
+  const net=raw-cost
+  balance+=net;gross+=raw;costs+=cost
+  trades.push([position.date,date,position.price*(1+rate),price*(1-rate),raw,cost,net,reason])
+  position=null
+ }
+ for(let i=start;i<b.length;i++){
+  const [date,open,,,close]=b[i],signal=v[i-1]
+  if(position&&signal<0)exit(date,open,'Signal')
+  else if(!position&&signal>0){
+   if(open*units*(1+rate)+fees<=balance)position={date,price:open}
+   else skips++
+  }
+  if(position&&i===b.length-1)exit(date,close,'End of test')
+  const equity=balance+(position?(close-position.price*(1+rate))*units-fees:0)
+  curve.push(equity);peak=Math.max(peak,equity);dd=Math.max(dd,100*(peak-equity)/peak)
+ }
+ const wins=trades.filter(t=>t[6]>0).length
+ return {curve,trades,dd,skips,gross,costs,net:balance-cash,balance,wins}
+}
+function simulate(b){
+ const today=new Date(Date.now()+19800000).toISOString().slice(0,10)
+ b=b.filter(row=>row[0]<today)
+ const start=Math.max(51,b.length-Number($('windowSize').value))
+ const inputs=[...$('settings').querySelectorAll('input')]
+ const valid=inputs.every(x=>x.checkValidity())&&b.length>start
+ $('results').hidden=$('download').disabled=!valid
+ if(!valid){$('sample').textContent=b.length<=start?'Insufficient daily history.':'Check the highlighted inputs and allowed ranges.';return}
+ const params=Object.fromEntries(inputs.map(x=>[x.id,x.valueAsNumber]))
+ const names=[...$('mode').options].map(o=>o.text)
+ const index=$('mode').selectedIndex
+ const runs=names.map((_,i)=>replayDaily(b,dailySignals(b,i),start,params))
+ const r=runs[index],cash=params.cash
+ $('sample').textContent=key+' · '+b[start][0]+' → '+b.at(-1)[0]+' · '+(b.length-start)+' sessions · '+(failed.has(key)?'Cached · refresh failed':updated.has(key)?'Fetched history':'Saved snapshot')+' · Today excluded (IST)'
+ function row(values,header=false){
+  const tr=document.createElement('tr')
+  for(const value of values){
+   const cell=document.createElement(header?'th':'td');cell.textContent=value;tr.append(cell)
+  }
+  return tr
+ }
+ $('compareRows').replaceChildren(...runs.map((x,i)=>{
+  const n=x.trades.length
+  const tr=row([names[i],fmt(x.net),pct(100*x.net/cash),x.dd.toFixed(2)+'%',n,n?(100*x.wins/n).toFixed(1)+'%':'—',fmt(x.costs)])
+  tr.children[1].className=color(x.net)
+  if(i===index)tr.className='selected'
+  return tr
+ }))
+ $('stats').replaceChildren(...[['Ending equity',r.balance],['Gross P&L',r.gross],['Net P&L',r.net],['Avg net / trade',r.trades.length?r.net/r.trades.length:null]].map(([label,value])=>{
+  const box=document.createElement('div'),title=document.createElement('small'),amount=document.createElement('b')
+  title.textContent=label;amount.textContent=value==null?'—':'₹'+fmt(value);box.append(title,amount);return box
+ }))
+ const lo=Math.min(...r.curve),hi=Math.max(...r.curve)
+ const y=x=>hi===lo?65:118-106*(x-lo)/(hi-lo)
+ const points=r.curve.map((x,i)=>[800*i/(r.curve.length-1),y(x)].join(',')).join(' ')
+ $('curve').innerHTML='<path d="M0 '+y(cash)+'h800" stroke="#7286a2" stroke-dasharray="5 5"/><polyline fill="none" stroke="'+(r.net>=0?'#42e1b0':'#ff788b')+'" stroke-width="2" points="'+points+'"/>'
+ $('caption').textContent=names[index]+' · Equity ₹'+fmt(lo)+' – ₹'+fmt(hi)+' · Dashed line = starting cash · '+r.skips+' entries skipped for insufficient cash'
+ const columns=['Entry','Exit','Buy ₹','Sell ₹','Gross ₹','Costs ₹','Net ₹','Reason']
+ const values=r.trades.map(t=>t.map(v=>typeof v==='number'?v.toFixed(2):v))
+ $('log').replaceChildren(row(columns,true),...values.map(t=>row(t)))
+ $('download').onclick=()=>{
+  const lines=[['Strategy','Shares','Fee per order','Slippage bps',...columns],...values.map(t=>[names[index],params.units,params.fees,params.slip,...t])]
+  const link=document.createElement('a')
+  link.href=URL.createObjectURL(new Blob([lines.map(t=>t.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
+  link.download=key+'-'+index+'-'+b.at(-1)[0]+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+ }
+}
+$('settings').oninput=()=>simulate(data[key].bars)
 async function update(s){
  try{let res=await fetch('/quote/'+s,{signal:AbortSignal.timeout(18000)});if(!res.ok)throw Error()
  let x=await res.json();if(data[s]&&x.bars.at(-1)[0]<data[s].bars.at(-1)[0])throw Error()
@@ -99,7 +192,7 @@ $('add').onsubmit=async e=>{e.preventDefault();let s=$('ticker').value.toUpperCa
  if(data[s]||await update(s)){exchange=s.split('.')[1];key=s;$('ticker').value='';$('msg').textContent='';render()}
  else $('msg').textContent='Ticker unavailable or insufficient history.'
 }
-$('refresh').onclick=refresh;$('mode').onchange=render;$('chart').onpointermove=e=>draw(e.offsetX);$('chart').onpointerleave=()=>draw();window.onresize=()=>draw()
+$('refresh').onclick=refresh;$('chart').onpointermove=e=>draw(e.offsetX);$('chart').onpointerleave=()=>draw();window.onresize=()=>draw()
 async function syncSelected(){
  if(!online)return
  const name=key.split('.')[0];await pairPrices(name)
@@ -119,6 +212,7 @@ async function initialStock(){
   else $('msg').textContent='History unavailable for '+requested+'. Showing '+key
  }
  render();refresh();syncList()
+ if(requested==='lab')$('lab').scrollIntoView()
 }
 initialStock();setInterval(()=>paintPanel(key),3000);setInterval(refresh,300000);setInterval(syncSelected,15000);setInterval(syncList,60000)
 

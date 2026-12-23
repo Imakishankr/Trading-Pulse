@@ -22,7 +22,7 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <aside id=rail>
 <div class=brand><svg width="33" height="33" viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#42e1b0"/><path d="M5 20H11L15 9L21 27L25 16H31" fill="none" stroke="#092524" stroke-width="3" stroke-linejoin="round"/></svg>Pulse</div>
 <nav id=links aria-label="Workspace">
-<a href="#overview">Dashboard</a><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Trade ticket</a><a href="#journal">Trade journal</a><a href="/charts" target="_blank" rel=noopener>Stock charts ↗</a><a href="#system">System health</a><a href="#scanner">Stock scanner</a>
+<a href="#overview">Dashboard</a><a href="#watch">Watchlists</a><a href="#strategyPanel">Strategies</a><a href="#ticketBox">Trade ticket</a><a href="#journal">Trade journal</a><a href="/charts" target="_blank" rel=noopener>Stock charts ↗</a><a href="#system">System health</a><a href="#scanner">Stock scanner</a><a href="/charts#lab" target="_blank" rel=noopener>Strategy lab ↗</a>
 </nav>
 <div class=foot><a href="#system" id=health>Connecting…</a><small id=build>Trading Pulse</small></div>
 </aside>
@@ -182,7 +182,7 @@ if(window.rights){
  const can=k=>rights.includes(k)
  const map={overview:'dashboard',system:'dashboard',scanner:'scanner',watch:'watchlists',journal:'journal',ticketBox:'paper',strategyPanel:'paper'}
  const allowed=id=>can(map[id])
- for(const link of document.querySelectorAll('#links a'))if(link.hash&&!allowed(link.hash.slice(1)))link.hidden=true
+ for(const link of document.querySelectorAll('#links a'))if(link.getAttribute('href').startsWith('#')&&!allowed(link.hash.slice(1)))link.hidden=true
  window.deskRoute=id=>allowed(id)?id:Object.keys(map).find(allowed)
  el('health').hidden=!can('dashboard')
  el('watch').hidden=el('addStock').hidden=!can('watchlists')

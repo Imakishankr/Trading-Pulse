@@ -1,5 +1,10 @@
 # Pulse release history
 
+## 0.7.0 — 23 December 2026
+
+- Added Strategy lab for NSE and BSE daily histories with common test windows, fees, slippage, drawdown, equity and CSV exports.
+- Enabled HTTPS chart refresh and added offline Chromium coverage for simulated fills and HTTPS requests.
+
 ## 0.6.0 — 22 December 2026
 
 - Added the shared HTTPS Wi-Fi portal, owner-managed accounts, immediate session revocation and five independent grants. Live trading remains owner-only.
