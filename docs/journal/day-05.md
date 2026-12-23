@@ -27,3 +27,11 @@ Run the suites in the [README](../../README.md) and the browser tests from the [
 | test_portal.py | Owner settings, active strategy rejection, unauthorized cap changes, hidden risk data, simulated orders and live restrictions |
 | test_panel_ui.py | Automatic quantity, remaining budget, alerts and submission payload at four widths |
 | test_server.py | Paper stops and targets, mock live lifecycle, duplicate prevention and disarmed rejection |
+
+## Deployment results
+
+The [Day 5 GitHub checks](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51249576063) and all eleven local suites passed on commit 795ec3a. The Ubuntu staging directory passed the archive checksum, service compatibility, risk, portal and mock broker checks.
+
+The guarded upgrade backed up the prior files and installed v0.8.0. The service reported active and enabled. The installed server, desk and journal scripts matched the release. Desktop and HTTPS Wi-Fi sign-in pages returned HTTP 200. Anonymous requests for state and portfolio returned HTTP 401 on both.
+
+The ticket was exercised in Chromium at 390, 768, 1024 and 1440 pixels with mocked submissions. No account trade was started during verification. A signed-in physical phone test remains open.
