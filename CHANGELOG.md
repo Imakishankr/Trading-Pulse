@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 1.1.0 — 24 December 2026
+
+- Compare completed 1, 5 and 15 minute intervals and inspect indicator votes.
+- Rank intraday simulations after optional estimated fees and slippage.
+- Track filtered personal paper drawdowns and losing streaks.
+- No changes to the state format, broker connector, permissions or execution rules.
+
 ## 1.0.1 — 23 December 2026
 
 - Load daily history for the selected stock, share simultaneous requests and reuse unchanged chart analysis.

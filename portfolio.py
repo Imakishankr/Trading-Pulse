@@ -42,6 +42,25 @@ def closed_trade(s,now,p,q,reason):
                 multiple=round(gross/risk,2) if gross is not None and risk>0 else None,
                 source='Public' if s.get('public') else 'Kite paper')
 
+def momentum(bars, minute):
+    """Compare five completed, contiguous candles per session-aligned interval."""
+    def offset(t):
+        return int(t[:2])*60 + int(t[3:]) - 555
+
+    prices = {offset(b[0]): b[4] for b in bars}
+    frames = []
+    for width in (1, 5, 15):
+        end = min(375, offset(minute)) // width * width
+        start = end - 5 * width
+        value = None
+        if start >= 0 and all(prices.get(i, 0) > 0 for i in range(start, end)):
+            closes = [prices[i] for i in range(start + width - 1, end, width)]
+            value = round(100 * (closes[-1] / closes[0] - 1), 4)
+        frames.append(dict(width=width, change=value,
+                           through='%02d:%02d' % divmod(555 + end, 60) if value is not None else None))
+    return frames
+
+
 def replay(q):
     """One share, signal at close, fill at next open, one position per preset."""
     minute=datetime.fromtimestamp(q['stamp'],IST).strftime('%H:%M')
@@ -69,4 +88,7 @@ def replay(q):
             else:continue
             run['trades'].append(dict(**pos,exit=t,sell=price,reason=reason,pnl=round(price-pos['buy'],2)))
             run['position']=None
-    return dict(day=q['day'],bars=len(bars),runs=runs)
+    analysis = evaluate(q)
+    return dict(day=q['day'], bars=len(bars), runs=runs, minute=minute,
+                frames=momentum(bars, minute),
+                votes=analysis['votes'] if analysis['current'] else {})

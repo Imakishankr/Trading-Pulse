@@ -123,6 +123,17 @@
   }
   const valid=rows.filter(t=>Number.isFinite(t.gross)),sum=valid.reduce((a,t)=>a+t.gross,0)
   const stats=[['Priced exits',String(valid.length)],['Gross P&L',valid.length?money(sum):'—'],['Win rate',valid.length?(valid.filter(t=>t.gross>0).length/valid.length*100).toFixed(1)+'%':'—'],['Average trade',valid.length?money(sum/valid.length):'—']]
+  let peak=0,balance=0,drawdown=0,losses=0,streak=0
+  for(const t of [...valid].reverse()){
+   balance+=Math.round(t.gross*100)
+   peak=Math.max(peak,balance)
+   drawdown=Math.max(drawdown,peak-balance)
+   losses=t.gross<0?losses+1:0
+   streak=Math.max(streak,losses)
+  }
+  stats.push(['Max drawdown',valid.length?money(drawdown/100):'—'],
+   ['Below peak',valid.length?money((peak-balance)/100):'—'],
+   ['Longest loss streak',valid.length?String(streak):'—'],['Unpriced exits',String(rows.length-valid.length)])
   el('metrics').replaceChildren(...stats.map(([name,value])=>{const card=node('div',name);card.append(node('strong',value));return card}))
   const box=el('history');box.replaceChildren()
   if(!rows.length)box.append(node('p','No closed paper trades yet. Completed trades will appear here with their entry and exit reasons.'))
@@ -221,23 +232,61 @@
    try{await load();revision=s.revision??0}catch{el('watchMsg').textContent='Could not load watchlists.'}finally{loading=false}
   }
  }
+ function rankRuns(runs){
+  const box=el('rankings'),fee=el('replayFee'),slip=el('replaySlip')
+  if([fee,slip].some(x=>!x.value||!x.validity.valid)){
+   box.textContent='Enter valid costs in both fields or use zero.'
+   return
+  }
+  const ranked=Object.entries(runs).map(([name,run])=>{
+   const trades=run.trades.map(t=>{
+    const cost=2*fee.valueAsNumber+(t.buy+t.sell)*slip.valueAsNumber/10000
+    return {...t,net:Math.round((t.pnl-cost)*100)}
+   })
+   return {name,position:run.position,trades,total:trades.reduce((a,t)=>a+t.net,0)}
+  }).sort((a,b)=>Number(!!b.trades.length)-Number(!!a.trades.length)||b.total-a.total)
+  box.replaceChildren()
+  for(const {name,trades,position,total} of ranked){
+   const d=node('details',''),n=trades.length
+   const title=node('summary',name+' · '+n+' closed'+(position?' · 1 open':''))
+   if(n){
+    title.append(node('strong',' · Net '+money(total/100),color(total)))
+    d.append(title,node('p','Gross '+money(trades.reduce((a,t)=>a+t.pnl,0))+' · Net wins '+trades.filter(t=>t.net>0).length+'/'+n+' · Average net '+money(total/100/n)))
+   }else d.append(title,node('p','No closed trades to rank.'))
+   for(const t of trades)d.append(node('p',t.entry+' buy '+money(t.buy)+' → '+t.exit+' sell '+money(t.sell)+' · '+t.reason+' · Net '+money(t.net/100),color(t.net)))
+   if(position)d.append(node('p','Open since '+position.entry+' at '+money(position.buy)))
+   box.append(d)
+  }
+ }
  el('compare').onclick=async()=>{
-  const id=++comparisonId,s=marketKey(),box=el('review')
-  box.hidden=false;box.textContent='Replaying completed candles…'
-  if(!s){box.textContent='Choose a valid stock first.';return}
+  const id=++comparisonId,s=marketKey(),box=el('review'),heading=el('sessionTitle')
+  box.hidden=false
+  for(const key of ['frames','alignment','rankings','voteSummary','voteDetails'])el(key).replaceChildren()
+  el('replayFee').oninput=el('replaySlip').oninput=null
+  heading.textContent='Replaying completed candles…'
+  if(!s){heading.textContent='Choose a valid stock first.';return}
   try{
    const report=await request('/replay/'+s)
    if(id!==comparisonId||marketKey()!==s)return
-   box.replaceChildren(node('h3',field.value+' · '+report.day+' · '+report.bars+' complete bars'))
-   box.append(node('p','One-session replay · 1 share · Next bar open · 1.5 × ATR stop · 2R target. No entry band, charges or slippage. Open positions excluded from gross results. A single session cannot establish a winner.','muted'))
-   for(const [name,run] of Object.entries(report.runs)){
-    const d=node('details',''),n=run.trades.length,total=run.trades.reduce((a,t)=>a+t.pnl,0)
-    d.append(node('summary',name+' · '+n+' closed · '+(n?money(total):'—')+(run.position?' · 1 open':'')))
-    for(const t of run.trades)d.append(node('p',t.entry+' buy '+money(t.buy)+' → '+t.exit+' sell '+money(t.sell)+' · '+t.reason+' · '+money(t.pnl),color(t.pnl)))
-    if(run.position)d.append(node('p','Open since '+run.position.entry+' at '+money(run.position.buy)))
-    if(!n&&!run.position)d.append(node('p','No qualifying entry in the available data.'))
-    box.append(d)
+   heading.textContent=s+' · '+report.day+' · '+report.minute+' IST · '+report.bars+' complete bars'
+   const votes=Object.values(report.votes||{})
+   const count=v=>votes.filter(x=>x===v).length
+   el('voteSummary').textContent=votes.length?
+    'Indicator votes · '+count(1)+' bullish / '+count(-1)+' bearish / '+count(0)+' neutral':'Indicator votes unavailable'
+   el('voteDetails').textContent=['ema','rsi','macd','vwap','breakout'].map(k=>
+    k.toUpperCase()+' '+({1:'bullish',0:'neutral','-1':'bearish'}[report.votes?.[k]]||'unavailable')).join(' · ')
+   const available=report.frames.filter(f=>Number.isFinite(f.change))
+   const rising=available.filter(f=>f.change>0).length
+   const falling=available.filter(f=>f.change<0).length
+   el('alignment').textContent=available.length<3?'Incomplete coverage · '+available.length+'/3 intervals available':
+    rising===3?'All three intervals rising':falling===3?'All three intervals falling':'Mixed or flat momentum'
+   for(const f of report.frames){
+    const card=node('div',f.width+' min'+(f.through?' · '+f.through:''))
+    card.append(node('strong',f.change==null?'Unavailable':f.change.toFixed(4)+'%',color(f.change)))
+    el('frames').append(card)
    }
-  }catch{if(id===comparisonId)box.textContent='Session replay unavailable. Check the symbol or try again.'}
+   el('replayFee').oninput=el('replaySlip').oninput=()=>rankRuns(report.runs)
+   rankRuns(report.runs)
+  }catch{if(id===comparisonId)heading.textContent='Session replay unavailable. Check the symbol or try again.'}
  }
 })()

@@ -15,7 +15,7 @@ nav{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 18px}nav a{text-decoration:n
 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:16px 0}
 .metrics div{background:#0c1521;padding:12px;border-radius:10px;color:#a6b9d0;font-size:13px}.metrics strong{display:block;font-size:21px;margin-top:6px}
 summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px solid #2b3c4e}details p{font-size:14px}
-#activity{max-height:210px;overflow:auto}#review,#watchMsg{overflow-wrap:anywhere}#watchMsg:empty{display:none}
+#activity{max-height:210px;overflow:auto}#review input{display:block;max-width:100%;width:10rem}#review label{min-width:0}#review summary{padding:10px 0;cursor:pointer}#review,#watchMsg{overflow-wrap:anywhere}#watchMsg:empty{display:none}
 @media(max-width:560px){.tools input{max-width:145px}.slab{padding:12px}header{gap:8px}nav{gap:10px}}
 </style>
 <link rel="stylesheet" href="/dashboard.css">
@@ -106,7 +106,20 @@ body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 @media(max-width:600px){body{width:94%}section{padding:14px}h1{font-size:20px}}
 </style>
 <div class=tools style="margin-top:10px"><button class="compact subtle" id=addStock>＋ Save selected stock</button><button class="compact subtle" id=compare>Compare strategies</button></div>
-<section class=slab id=review hidden></section>
+<section class=slab id=review hidden>
+<h3 id="sessionTitle"></h3>
+<div class="metrics" id="frames"></div>
+<p id="alignment"></p>
+<p class="muted">Change from the first to last close of five complete candles per interval. Times show interval ends in IST. Public data may be delayed.</p>
+<details><summary id="voteSummary"></summary><p id="voteDetails"></p>
+<p class="muted">Votes use the last completed minute at the quote timestamp. Indicators can overlap. Agreement does not predict win probability.</p></details>
+<h3>Strategy leaderboard</h3>
+<div class="tools">
+<label>Fee per order (₹) <input id="replayFee" type="number" min="0" max="10000" step="0.01" value="0"></label>
+<label>Slippage per side (bps) <input id="replaySlip" type="number" min="0" max="1000" step="0.01" value="0"></label>
+</div>
+<p class="muted">Set your own estimates. 1 bp = 0.01%. One share per trade, next open entry, 1.5 × ATR stop and 2R target. Ranked by estimated net P&amp;L on closed trades only. Taxes excluded. One session cannot establish a winner.</p>
+<div id="rankings" aria-live="polite"></div></section>
 <div id=pair></div><div class=note>Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><div id=strategyPanel></div><main><section id=ticketBox><h2>Trade ticket</h2><a href="#positions" id=portfolioLink>My portfolio →</a>
 <section id=riskBox style="margin:12px 0;padding:14px;background:var(--soft);border-radius:12px">
 <div class=flex><b>My paper risk</b><small>Resets at midnight IST</small></div>
@@ -130,7 +143,7 @@ body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 <p id=notice></p><p>Stop &lt; entry ≤ limit &lt; target. Maximum ₹10,000 order value and ₹200 planned risk. Actual loss can exceed this.</p></section>
 <section id=brokerBox hidden><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><div id=openAnalysis class=muted></div><details id=activity><summary>Activity log</summary><pre id=events></pre></details></section></main>
 </div><div id=ledger><section id=journal class=slab><div class=tools><h2>My paper journal</h2><button id=exportJournal disabled>Export CSV</button><select id=filter aria-label="Journal symbol"><option value="">All stocks</option></select></div>
-<div class=metrics id=metrics></div><div id=history></div><div class=muted>Gross results exclude charges and slippage. R is gross P&amp;L divided by initial risk. Only new paper trades are recorded.</div></section>
+<div class=metrics id=metrics></div><p class="muted">Drawdown tracks declines from peak cumulative gross profit on priced exits in this selection, up to 500 saved trades. Open positions excluded.</p><div id=history></div><div class=muted>Gross results exclude charges and slippage. R is gross P&amp;L divided by initial risk. Only new paper trades are recorded.</div></section>
 </div><p id=hours class=muted>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
 </div><script>
 const el=id=>document.getElementById(id)

@@ -103,7 +103,9 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         bars.append([(start+timedelta(minutes=i)).strftime('%H:%M'),p,p+.1,p-.1,p,100])
     q=dict(day='2026-12-21',stamp=(start+timedelta(minutes=50)).timestamp(),minutes=bars)
     with patch('server.public_quote',return_value=q):
-        runs=json.loads(call('/replay/ABC.NS'))['runs']
+        result=json.loads(call('/replay/ABC.NS'))
+        assert result['votes'] and len(result['frames'])==3
+        runs=result['runs']
         trade=runs['Breakout + trend']['trades'][0]
         assert trade['entry']=='09:36' and trade['buy']==121
         assert trade['exit']>trade['entry']
@@ -205,4 +207,11 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
     for _ in range(5): call('/login',401,dict(name='tester',password='bad'))
     call('/login',429,creds)
     http.shutdown()
+from portfolio import momentum
+sample=[[(start+timedelta(minutes=i)).strftime('%H:%M'),0,0,0,100+i,0] for i in range(76)]
+frames=momentum(sample,'10:30')
+assert [f['change'] for f in frames]==[round(400/170,4),round(2000/154,4),round(6000/114,4)]
+assert momentum(sample,'10:29')[2]['change'] is None
+assert momentum(sample[1:],'10:30')[2]['change'] is None
+assert momentum(sample[:-1],'10:30')==frames
 print('PASS private endpoints, login, logout, throttling, lists, breakout replay, stop gap and ledger')

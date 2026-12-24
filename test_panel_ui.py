@@ -134,6 +134,25 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.get_by_text('Paper review',exact=True).click(timeout=3000)
         page.wait_for_selector('#strategyPanel',timeout=3000)
         assert page.evaluate("ticket.mode.value==='public'&&field.value==='NSE:INFY'&&el('preset').value==='ema,rsi'")
+        page.evaluate("""()=>{
+          const old=window.fetch
+          const trade={buy:100,sell:103,pnl:3,entry:'10:15',exit:'10:25',reason:'Target'}
+          const frames=[1,5,15].map(width=>({width,through:'10:30',change:1}))
+          const runs={Idle:{trades:[]},Slow:{trades:[trade,trade]},Fast:{trades:[{...trade,sell:105,pnl:5}]}}
+          window.fetch=async(u,o)=>u.startsWith('/replay/')?{ok:true,json:async()=>({frames,runs,votes:{ema:1,rsi:-1,vwap:0},bars:75,day:'2026-12-23',minute:'10:30'})}:old(u,o)
+        }""")
+        page.click('#compare',timeout=3000)
+        page.wait_for_selector('#rankings summary',timeout=3000)
+        assert '1 bullish / 1 bearish / 1 neutral' in page.inner_text('#voteSummary')
+        assert 'All three' in page.inner_text('#alignment')
+        assert page.locator('#rankings summary').first.inner_text().startswith('Slow')
+        page.fill('#replayFee','2')
+        page.fill('#replaySlip','100')
+        top=page.locator('#rankings summary').first.inner_text()
+        assert top.startswith('Fast') and '1.05' in top and '-' in top,top
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.fill('#replayFee','-1')
+        assert 'valid costs' in page.inner_text('#rankings')
         page.wait_for_function("!el('copyPlan').disabled",timeout=4000)
         page.evaluate("""()=>{
           location.hash='ticketBox'
@@ -158,7 +177,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
           const pending={...pos,tag:'second456',phase:'Waiting',fill:null}
           const row={config:pos.config,id:pos.tag,entry:{time:'2026-12-23T09:20:00',price:100},exit:{time:'2026-12-23T10:10:00',price:102},source:'Public',gross:4,reason:'manual',multiple:1}
           const data={phase:'Idle',events:[],revision:3,positions:[pos,pending],paper:{starting:100000,realized:4,open:1,waiting:1,trades:1,wins:1,equity:100008,unrealized:4},risk:{day:'2026-12-23',cap:500,remaining:488,used:0,reserved:12,held:202,invested:200,cash:99602}}
-          window.fetch=async(p,opt)=>p==='/state'?{ok:true,json:async()=>data}:p==='/portfolio'?{ok:true,json:async()=>({lists:{Core:[]},journal:[row]})}:old(p,opt)
+          window.fetch=async(p,opt)=>p==='/state'?{ok:true,json:async()=>data}:p==='/portfolio'?{ok:true,json:async()=>({lists:{Core:[]},journal:[row,{...row,gross:-3},{...row,gross:-2},{...row,gross:7}]})}:old(p,opt)
           window.confirm=()=>true
           return refresh()
         }""")
@@ -174,6 +193,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.evaluate("location.hash='journal'")
         with page.expect_download(timeout=4000) as download:
             page.click('#exportJournal',timeout=3000)
+        risks=page.locator('#metrics strong').all_text_contents()
+        assert '5.00' in risks[4] and '1.00' in risks[5] and risks[6]=='2',risks
         csv=download.value.path().read_text(encoding='utf8')
         assert 'NSE:INFY' in csv and 'first123' in csv
         page.evaluate("""()=>{
