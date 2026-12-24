@@ -19,3 +19,5 @@ Filter the journal by stock or use all saved exits. Starting at zero, add priced
 ## Verification
 
 The portal tests cover interval boundaries, missing minutes and unfinished bars. Browser fixtures exercise a ranking reversal after fees, invalid cost inputs, mixed votes, mobile width and a gross sequence of +7, −2, −3, +4 with ₹5 maximum drawdown and ₹1 below peak.
+
+All 14 local suites and [GitHub checks](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51513529330) passed for 3f4414e. An isolated public-data check covered login, quotes, navigation and logout. Four staged Ubuntu suites passed before backup and guarded installation. The service was active and enabled on v1.1.0 and the three changed application files matched the release. Desktop and Wi-Fi endpoints served sign-in and rejected anonymous replay, state and portfolio access. The Wi-Fi check ran from the host PC. Physical phone and live broker execution remain untested.
