@@ -64,6 +64,24 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <article class=card><div class=flex><strong id=regime></strong><button type=button class="compact subtle" id=showPicks>Shortlist</button></div>
 <p id=breadthDetail class=muted></p><div id=leaders></div>
 <small>Recent, ready stocks only. Regime needs 20 stocks and 60% agreement for a trend. Shortlist requires at least 6 of 8 bullish votes. Scores are historical observations.</small></article>
+<article class=card id=researchPanel>
+<div class=flex><h3>Signal research · NSE</h3><strong class=warn>No trade · observation only</strong></div>
+<p id=researchStatus role=status>Waiting for server…</p>
+<div id=researchPicks></div>
+<details><summary>Screening rules and skipped stocks</summary>
+<p>Weekdays 12:05–14:30 IST, every five minutes. Requires 20 complete stocks, 60% advancing since open, positive 5, 15 and 60 minute moves and positive 20-session trend. Peers must lead the sample. Requires 6/8 bullish votes, 1.5× volume and a close above the prior hour high. Activity cannot identify who traded.</p>
+<p id=researchSkips></p></details>
+<h3>Forward record · 30-minute hold</h3>
+<div class=tools id=costModel>
+<label>Brokerage bps / side<input id=costBroker type=number min=0 max=100 step=0.1 value=2 required></label>
+<label>Taxes &amp; fees bps / side<input id=costTaxes type=number min=0 max=100 step=0.1 value=1 required></label>
+<label>Slippage bps / side<input id=costSlip type=number min=0 max=100 step=0.1 value=2 required></label></div>
+<p class=muted>Illustrative costs only. 1 bp = 0.01%. First signal per ticker per day. Entry at the next minute open, exit 30 minutes later. No actual fills. Daily drawdown uses compounded equal-weight daily returns. The worst daily win rate covers priced days only.</p>
+<p id=qualityStatus></p><div id=qualityStats class=metrics></div>
+<details><summary>Latest observations</summary><div id=researchRecords></div></details>
+<details><summary>Historical check · 18–23 Dec 2026</summary>
+<p>4 NSE sessions · 7 signals · 3 profitable · −0.067% mean after 5 bps per side. Idealized minute availability. Too few observations to estimate future accuracy. Historical results stay separate from the forward record.</p></details>
+</article>
 <div id=scanRows></div></div>
 <div id=alerts hidden>
 <section class=card><h2>New market alert</h2>

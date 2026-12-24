@@ -108,7 +108,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.evaluate("""()=>{
          const old=window.fetch
          window.fetch=async(p,options)=>{
-          if(p==='/scanner')return {ok:true,json:async()=>({now:10000,total:50,done:1,rows:[
+          if(p==='/scanner')return {ok:true,json:async()=>({now:10000,total:50,done:1,
+           research:{stamp:9990,regime:'Rising',ready:45,breadth:.7,picks:[{symbol:'TEST',group:'Banks',price:100,votes:7,moves:[1,2,3],daily:5,spread:.3,volume:2,support:96,resistance:99}],
+           records:[['TEST',9990,'priced',100,100.15]],grouped:[[[100,100.15]]],checks:1,sessions:1},rows:[
            {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,ready:true,recent:true,event:'Breakout'}]})}
           if(p==='/watchlist')window.saved=JSON.parse(options.body)
           return old(p,options)
@@ -118,6 +120,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.wait_for_selector('.scanStock',timeout=3000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         assert 'unavailable' in page.inner_text('#regime')
+        assert 'Rising' in page.inner_text('#researchStatus')
+        assert 'TEST' in page.inner_text('#researchPicks')
+        assert '1 / 1' in page.inner_text('#qualityStats')
+        page.fill('#costSlip','10')
+        assert '0 / 1' in page.inner_text('#qualityStats')
+        page.fill('#costSlip','-1')
+        assert 'Enter costs' in page.inner_text('#qualityStatus')
+        page.fill('#costSlip','2')
         page.click('#showPicks')
         assert 'INFY 7/8' in page.inner_text('#leaders')
         assert page.locator('.scanStock').count()==1

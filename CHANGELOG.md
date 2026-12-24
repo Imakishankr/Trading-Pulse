@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 1.3.0 — 24 December 2026
+
+- Introduced an observation-only NSE screen for scanner users. The existing shortlist and order engine are unchanged.
+- Added a scheduled research worker, separate SQLite evidence store, skipped-stock counts, fee sensitivity, win and loss statistics and daily drawdown.
+- Included repeatable historical diagnostics and the initial [research report](docs/journal/day-10.md). The historical replay had negative mean return after example costs.
+- Ubuntu uses the existing systemd state directory. No Windows relay or account schema changes.
+
 ## 1.2.1 — 24 December 2026
 
 - Watchlist autocomplete for NSE and BSE with local matching, keyboard navigation and touch selection.

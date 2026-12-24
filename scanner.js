@@ -99,6 +99,69 @@
   }
   el('scanRows').replaceChildren(...cards)
  }
+ let research
+ const percentMove=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—'
+ function performancePanel(){
+  const input=[...el('costModel').querySelectorAll('input')]
+  const box=el('qualityStats')
+  box.replaceChildren()
+  el('researchRecords').replaceChildren()
+  if(input.some(x=>!x.checkValidity())){
+   el('qualityStatus').textContent='Enter costs between 0 and 100 basis points per component.'
+   return
+  }
+  const bps=input.reduce((a,x)=>a+x.valueAsNumber,0)
+  const rate=bps/10000
+  const pnl=([buy,sell])=>100*(sell*(1-rate)/(buy*(1+rate))-1)
+  const days=(research?.grouped||[]).map(day=>day.map(pnl))
+  const returns=days.flat()
+  const n=returns.length,win=returns.filter(x=>x>0),loss=returns.filter(x=>x<0)
+  const sum=a=>a.reduce((x,y)=>x+y,0)
+  const avg=a=>a.length?sum(a)/a.length:null
+  let equity=1,peak=1,dd=0
+  const dailyWin=days.map(day=>day.filter(x=>x>0).length*100/day.length)
+  for(const day of days){
+   equity*=1+avg(day)/100
+   peak=Math.max(peak,equity)
+   dd=Math.max(dd,100*(1-equity/peak))
+  }
+  const states=research?.states||{}
+  el('qualityStatus').textContent=(research?.checks||0)+' checkpoints · '+(research?.sessions||0)+' priced days · '+(states.pending||0)+' pending · '+(states.unpriced||0)+' unpriced · '+bps.toFixed(1)+' bps per side. '+(n<1000?'Insufficient forward evidence.':'Review results on unseen sessions.')+' No verified accuracy.'
+  const stats=[['Wins',win.length+' / '+n],['Win rate',n?percentMove(100*win.length/n):'—'],
+   ['Mean return',percentMove(avg(returns))],['Mean gain',percentMove(avg(win))],['Mean loss',percentMove(avg(loss))],
+   ['Daily drawdown',n?percentMove(dd):'—'],
+   ['Worst day win rate',days.length?percentMove(Math.min(...dailyWin)):'—'],
+   ['Profit factor',loss.length?(sum(win)/-sum(loss)).toFixed(2):'—']]
+  for(const [name,value] of stats){
+   const card=node('div',name);card.append(node('strong',value));box.append(card)
+  }
+  const records=el('researchRecords')
+  records.replaceChildren()
+  for(const [symbol,t,state,buy,sell] of research?.records||[]){
+   const result=state==='priced'?money(buy)+' → '+money(sell)+' · '+percentMove(pnl([buy,sell])):state
+   records.append(node('p',date(t)+' · '+symbol+' · '+result))
+  }
+  if(!records.childElementCount)records.textContent='No observations yet.'
+ }
+ el('costModel').oninput=performancePanel
+ function showResearch(data){
+  research=data
+  const picks=el('researchPicks')
+  picks.replaceChildren()
+  el('researchSkips').textContent=Object.entries(data?.reasons||{}).map(([k,v])=>k+' '+v).join(' · ')
+  if(!data?.stamp)el('researchStatus').textContent=data?.status||'Observer unavailable'
+  else{
+   el('researchStatus').textContent='Last sample · '+date(data.stamp)+' IST · '+data.regime+' · '+data.ready+' complete · '+percentMove(data.breadth*100)+' advancing · '+data.picks.length+' matches'
+   for(const r of data.picks){
+    const d=node('details')
+    d.append(node('summary',r.symbol+' · '+r.group+' · '+money(r.price)+' · '+r.votes+'/8 votes'+(r.repeat?' · already tracked':'')))
+    d.append(node('p','5m / 15m / 60m / 20 sessions · '+[...r.moves,r.daily].map(percentMove).join(' / ')),
+     node('p','Peer lead '+r.spread.toFixed(2)+' pp · Volume '+r.volume.toFixed(2)+'× · Prior hour support '+money(r.support)+' · Resistance '+money(r.resistance)))
+    picks.append(d)
+   }
+  }
+  performancePanel()
+ }
  let loaded=0,lastData,version
  async function poll(){
   clearTimeout(next)
@@ -109,7 +172,7 @@
    if(res.status===401){location.replace('/');return}
    if(!res.ok)throw Error()
    const data=await res.json()
-   if(Array.isArray(data.rows)){rows=data.rows;version=data.version}
+   if(Array.isArray(data.rows)){rows=data.rows;version=data.version;showResearch(data.research)}
    else if(!version||version!==data.version)throw Error()
    const key=version||JSON.stringify(rows)
    received=data.now;loaded=performance.now()
@@ -117,7 +180,7 @@
    const viewKey=key+el('listName').value+Math.floor(received/300)
    if(viewKey!==lastData){draw();lastData=viewKey}
   }catch{
-   lastData=null;version=null;rows=[];draw();el('scanStatus').textContent='Scan unavailable · retrying'
+   lastData=null;version=null;rows=[];showResearch(null);draw();el('scanStatus').textContent='Scan unavailable · retrying'
   }finally{busy=false;if(active())next=setTimeout(poll,3000)}
  }
  el('scanSearch').oninput=draw

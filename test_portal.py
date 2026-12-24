@@ -78,6 +78,11 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
             assert json.loads(transfer('/scanner','identity')[1])['rows']
             assert 'rows' not in json.loads(transfer('/scanner','identity','v1')[1])
             assert json.loads(transfer('/scanner','identity','old')[1])['rows']
+            with patch('research.latest',dict(serial='R42',checks=2,picks=[])):
+                payload=json.loads(transfer('/scanner','identity','v1')[1])
+                assert payload['research']['checks']==2 and payload['version']=='v1-R42'
+                compact=json.loads(transfer('/scanner','identity','v1-R42')[1])
+                assert 'research' not in compact and 'rows' not in compact
         relay.shutdown()
         owner.account.unlink()
     assert b'Sign in' in call('/')

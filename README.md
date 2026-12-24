@@ -2,7 +2,7 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
 
-**[v1.2.1 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.2.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Release history](CHANGELOG.md)
+**[v1.3.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.3.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Day 10](docs/journal/day-10.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
@@ -27,6 +27,8 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 The VM caches the [NSE equity list](https://archives.nseindia.com/content/equities/EQUITY_L.csv) and [Kite BSE instruments](https://kite.trade/docs/connect/v3/market-quotes/) for six hours. Automatic matches use the browser's local list. Reload the page for a fresh directory request. If the directory cannot load, saved tickers remain searchable. Some symbols lack sufficient chart history.
 
 **Search NSE MCP** sends the typed query to the official [NSE Bhavcopy MCP](https://www.nseindia.in/nse-mcp) only when clicked. Pulse displays only symbols also found in the NSE directory. This optional lookup is for informational use. MCP prices do not enter the trading engine. Update Ubuntu and restart the updated Windows Wi-Fi relay for the new search routes.
+
+**Day 10 · v1.3.0** — Open Stock scanner → Signal research. The NSE research observer screens five-minute checkpoints, records the first qualifying setup per stock per day and scores a 30-minute hold. It cannot place trades. The four-session replay found three net wins in seven signals at 5 basis points per side. No 90% accuracy claim is supported. See [methods, results and operations](docs/journal/day-10.md).
 
 ## What you can do
 
@@ -76,13 +78,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-1.2.1.tar.gz user@VM_IP:
+    scp pulse-1.3.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-1.2.1.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-1.3.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -138,7 +140,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.2.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.3.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

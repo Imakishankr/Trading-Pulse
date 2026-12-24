@@ -28,3 +28,5 @@ check.html
 .vscode/
 .idea/
 *.local.json
+
+research.sqlite3*

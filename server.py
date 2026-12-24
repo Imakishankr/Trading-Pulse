@@ -1,5 +1,5 @@
 import asyncio,os,math,secrets,copy
-import owner,portfolio,dashboard,scanner,intelligence
+import owner,portfolio,dashboard,scanner,intelligence,research
 from app import *
 from market import paper_quote
 from indicators import RULES, agreement
@@ -281,8 +281,13 @@ class Web(Handler):
             if self.path=='/overview' and 'dashboard' not in rights:return self.reply(403)
             if self.path=='/scanner':
                 scan=scanner.snapshot()
+                observer=research.latest
+                if scan.get('version') and observer.get('serial'):
+                    scan['version']+='-'+observer['serial']
                 if scan.get('version') and self.headers.get('X-Pulse-Scan')==scan['version']:
                     scan.pop('rows')
+                else:
+                    scan['research']=observer
                 return self.reply(200,json.dumps(scan,allow_nan=False,separators=(',',':')).encode())
             if self.path=='/overview':
                 return self.reply(200,json.dumps(dashboard.overview(),allow_nan=False).encode())
@@ -575,5 +580,6 @@ async def run():
             await asyncio.sleep(6)
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',8770),Web)
+    threading.Thread(target=research.run,args=(statefile.parent,),daemon=True).start()
     threading.Thread(target=server.serve_forever,daemon=True).start()
     asyncio.run(run())
