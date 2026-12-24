@@ -54,3 +54,9 @@ The available one-minute window did not cover 12 months or 1,000 independent set
 The worker uses a versioned SQLite file in the systemd state directory, separate from account data. Back up research.sqlite3 with the SQLite backup API for a consistent copy. Keep it out of Git. Rows persist across restarts. The worker has no order permissions of its own and uses no broker API. Its exceptions are logged separately and the panel reports an unavailable observer. A new methodology needs a new research version.
 
 The 15-suite workflow includes synthetic cutoff, missing candle, stale feed, peer, volume, cost, settlement, restart, scanner authorization, compact response, desktop and mobile layout tests. Run `python test_research.py` for offline worker checks. Use the existing guarded Ubuntu upgrade. No new Windows relay routes or credentials are needed.
+
+## Deployment record
+
+Commit c35dbe7 passed all 15 local suites and [GitHub checks](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51518757640). Isolated preflight covered sign-in, quotes, navigation and logout. Five staged suites passed on Ubuntu. The installer backed up the existing application and state after checksum verification. Version 1.3.0 was active and enabled with zero service restarts reported, a new research database and matching release files.
+
+Host checks verified both sign-in pages and anonymous denial for private APIs. The sampled NSE quote was 7 seconds old and the sampled BSE quote was 917 seconds old. The research universe is NSE only. This check ran before the first scheduled checkpoint. Synthetic tests verified worker restart, settlement and deduplication. Production checkpoint outcomes, a physical phone and live broker execution were not tested.
