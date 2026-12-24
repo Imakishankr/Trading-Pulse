@@ -2,7 +2,7 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
 
-**[v1.1.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.1.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Release history](CHANGELOG.md)
+**[v1.2.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.2.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
@@ -19,6 +19,8 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 **v1.0.1 · Performance** — Chart history loads on selection. Hidden tabs pause routine polling. When you return, refreshes resume. Ubuntu continues running paper strategies and alerts independently of the browser. See [performance checks](docs/performance.md).
 
 **Day 8 · v1.1.0** — Select an NSE or BSE symbol in the trade ticket and open **Compare strategies**. Review momentum across three intervals and inspect indicator votes. Set estimated fees and slippage to re-rank the session replay. The personal journal now shows realized drawdown and losing streaks. See the [methods and limitations](docs/journal/day-08.md).
+
+**Day 9 · v1.2.0** — Open Stock scanner for the automatic shortlist and breadth regime. In the paper ticket, choose Automatic for risk shortcuts. My portfolio shows open capital by ticker and Journal groups results by entry rules. Open Charts → Strategy lab for rolling walk-forward tests and simulated percentage trailing stops. Read [Day 9 methods and examples](docs/journal/day-09.md).
 
 ## What you can do
 
@@ -68,13 +70,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-1.1.0.tar.gz user@VM_IP:
+    scp pulse-1.2.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-1.1.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-1.2.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -130,7 +132,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.1.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.2.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

@@ -32,6 +32,7 @@
 <label>Starting cash ₹<input type=number id=cash min=1 max=100000000 step=1 value=100000 required></label>
 <label>Shares per trade<input type=number id=units min=1 max=10000 step=1 value=1 required></label>
 <label>Fees ₹ / order<input type=number id=fees min=0 max=10000 step=0.01 value=0 required></label>
+<label>Trailing stop % (0 off)<input type=number id=trailPct min=0 max=99 step=0.1 value=0 required></label>
 <label>Slippage bps / side<input type=number id=slip min=0 max=500 step=0.1 value=5 required></label>
 </div>
 <p id=sample role=status></p>
@@ -39,6 +40,12 @@
 <div class=row><h3>Strategy ranking</h3><label>Rank by<select id=rankBy><option value=net>Net profit</option><option value=dd>Lowest drawdown</option><option value=win>Win rate</option></select></label></div>
 <p id=rankInfo></p>
 <div class=scroll><table><thead><tr><th>Strategy</th><th>Net ₹</th><th>Return</th><th>Max drawdown</th><th>Trades</th><th>Win rate</th><th>Costs ₹</th></tr></thead><tbody id=compareRows></tbody></table></div>
+<details id=walk><summary>Walk-forward test · 42 sessions to select, 21 to test</summary>
+<p>Each round starts flat with the same cash. Select the highest net active strategy with a closed trade in the prior 42 sessions. Compare the following 21 sessions against buy and hold. Each round closes at its last close. Net totals are additive, without compounding.</p>
+<p id=walkSummary></p>
+<div class=scroll><table><thead><tr><th>Test dates</th><th>Selected</th><th>Training net ₹</th><th>Test net ₹</th><th>Hold ₹</th><th>Trades</th></tr></thead><tbody id=walkRows></tbody></table></div>
+</details>
+<p>Trailing stops apply to active strategies only. The initial stop uses the entry open. Higher highs raise it for the next session. A gap below the stop exits at the open, before estimated costs.</p>
 <div class=row id=stats></div><svg id=curve viewBox="0 0 800 130" preserveAspectRatio=none role=img aria-label="Selected equity by session against starting cash"></svg>
 <small id=caption></small>
 <details><summary>Rules and assumptions</summary><p>Signals use the previous close. Trades fill at the next available open. Trend requires EMA 9 above EMA 21, RSI 14 above 50 and MACD 12/26 above its 9-session signal. Exit when all reverse. EMA alone uses the same averages. Breakout buys above the prior 20 highs and exits below the prior 10 lows. Buy and hold enters at the first test open.</p>
@@ -118,7 +125,7 @@ function dailySignals(b,method){
   return bar[4]<Math.min(...b.slice(i-10,i).map(x=>x[3]))?-1:0
  })
 }
-function replayDaily(b,v,start,{cash,units,fees,slip}){
+function replayDaily(b,v,start,{cash,units,fees,slip,trailPct=0},end=b.length){
  const trades=[],curve=[cash],rate=slip/10000
  let position=null,balance=cash,peak=cash,dd=0,skips=0,costs=0,gross=0
  function exit(date,price,reason){
@@ -129,19 +136,38 @@ function replayDaily(b,v,start,{cash,units,fees,slip}){
   trades.push([position.date,date,position.price*(1+rate),price*(1-rate),raw,cost,net,reason])
   position=null
  }
- for(let i=start;i<b.length;i++){
-  const [date,open,,,close]=b[i],signal=v[i-1]
-  if(position&&signal<0)exit(date,open,'Signal')
+ for(let i=start;i<end;i++){
+  const [date,open,high,low,close]=b[i],signal=v[i-1]
+  if(position&&trailPct&&open<=position.stop)exit(date,open,'Trailing gap')
+  else if(position&&signal<0)exit(date,open,'Signal')
   else if(!position&&signal>0){
-   if(open*units*(1+rate)+fees<=balance)position={date,price:open}
+   if(open*units*(1+rate)+fees<=balance)position={date,price:open,stop:open*(1-trailPct/100)}
    else skips++
   }
-  if(position&&i===b.length-1)exit(date,close,'End of test')
+  if(position&&trailPct){
+   if(low<=position.stop)exit(date,position.stop,'Trailing stop')
+   else position.stop=Math.max(position.stop,high*(1-trailPct/100))
+  }
+  if(position&&i===end-1)exit(date,close,'End of test')
   const equity=balance+(position?(close-position.price*(1+rate))*units-fees:0)
   curve.push(equity);peak=Math.max(peak,equity);dd=Math.max(dd,100*(peak-equity)/peak)
  }
  const wins=trades.filter(t=>t[6]>0).length
  return {curve,trades,dd,skips,gross,costs,net:balance-cash,balance,wins}
+}
+function walkForward(b,signals,start,params){
+ const periods=[]
+ if(b.length-start<63)return periods
+ // Anchor complete non-overlapping holdouts to the latest finished session.
+ for(let i=start+42+(b.length-start-42)%21;i+21<=b.length;i+=21){
+  const candidates=signals.slice(0,3).map((v,id)=>({id,run:replayDaily(b,v,i-42,params,i)}))
+  const best=candidates.filter(c=>c.run.trades.length).sort((a,b)=>b.run.net-a.run.net||a.id-b.id)[0]
+  const test=best?replayDaily(b,signals[best.id],i,params,i+21):null
+  const hold=replayDaily(b,signals[3],i,{...params,trailPct:0},i+21)
+  periods.push({dates:b[i][0]+' – '+b[i+20][0],id:best?.id,train:best?.run.net,
+   net:test?.net??0,count:test?.trades.length??0,hold:hold.net})
+ }
+ return periods
 }
 function candlePatterns(previous,bar){
  const [,o,h,l,c]=bar,range=h-l,body=Math.abs(o-c)
@@ -192,7 +218,8 @@ function simulate(b){
  const params=Object.fromEntries(inputs.map(x=>[x.id,x.valueAsNumber]))
  const names=[...$('mode').options].map(o=>o.text)
  const index=$('mode').selectedIndex
- const runs=names.map((_,i)=>replayDaily(b,dailySignals(b,i),start,params))
+ const signals=names.map((_,i)=>dailySignals(b,i))
+ const runs=signals.map((v,i)=>replayDaily(b,v,start,i===3?{...params,trailPct:0}:params))
  const r=runs[index],cash=params.cash
  $('sample').textContent=key+' · '+b[start][0]+' → '+b.at(-1)[0]+' · '+(b.length-start)+' sessions · '+(failed.has(key)?'Cached · refresh failed':updated.has(key)?'Fetched history':'Saved snapshot')+' · Today excluded (IST)'
  function row(values,header=false){
@@ -202,6 +229,12 @@ function simulate(b){
   }
   return tr
  }
+ const periods=walkForward(b,signals,start,params)
+ const total=k=>fmt(periods.reduce((sum,x)=>sum+x[k],0))
+ $('walkSummary').textContent=periods.length?
+  periods.length+' rounds · Test ₹'+total('net')+' · Hold ₹'+total('hold')+' · '+periods.filter(x=>x.net>x.hold).length+' ahead of hold':
+  'Need at least 63 test sessions after warm-up.'
+ $('walkRows').replaceChildren(...periods.map(x=>row([x.dates,names[x.id]??'Cash',x.train==null?'—':fmt(x.train),fmt(x.net),fmt(x.hold),x.count])))
  const sort=$('rankBy').value
  const metric=x=>sort==='dd'?-x.dd:sort==='win'?x.wins/x.trades.length:x.net
  const order=runs.map((x,i)=>({x,i})).sort((a,b)=>Number(!!b.x.trades.length)-Number(!!a.x.trades.length)||metric(b.x)-metric(a.x)||a.i-b.i)
@@ -231,7 +264,7 @@ function simulate(b){
  const values=r.trades.map(t=>t.map(v=>typeof v==='number'?v.toFixed(2):v))
  $('log').replaceChildren(row(columns,true),...values.map(t=>row(t)))
  $('download').onclick=()=>{
-  const lines=[['Strategy','Shares','Fee per order','Slippage bps',...columns],...values.map(t=>[names[index],params.units,params.fees,params.slip,...t])]
+  const lines=[['Strategy','Shares','Fee per order','Slippage bps','Trailing stop %',...columns],...values.map(t=>[names[index],params.units,params.fees,params.slip,index===3?0:params.trailPct,...t])]
   const link=document.createElement('a')
   link.href=URL.createObjectURL(new Blob([lines.map(t=>t.join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}))
   link.download=key+'-'+index+'-'+b.at(-1)[0]+'.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)

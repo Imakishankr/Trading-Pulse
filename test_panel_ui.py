@@ -47,6 +47,9 @@ setTimeout(()=>{
  el('copyPlan').click()
  check(ticket.entry.value==100&&ticket.stop.value==98.5&&ticket.target.value==103.3,'levels')
  el('sizing').value='auto';el('sizeRisk').value=33;summary()
+ el('riskSlices').querySelector('button').click()
+ check(+el('sizeRisk').value===Math.min(200,Math.floor(Math.round(riskState.remaining*100)*.1)/100),'risk shortcut')
+ el('sizeRisk').value=33;summary()
  check(ticket.quantity.readOnly&&ticket.quantity.value==20,'automatic share sizing')
  window.dispatchEvent(new CustomEvent('pulseState',{detail:{risk:{day:'2026-12-23',cap:500,remaining:1,used:499},events:[]}}))
  check(el('start').disabled&&ticket.quantity.value==0,'daily budget')
@@ -106,7 +109,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
          const old=window.fetch
          window.fetch=async(p,options)=>{
           if(p==='/scanner')return {ok:true,json:async()=>({now:10000,total:50,done:1,rows:[
-           {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,recent:true,event:'Breakout'}]})}
+           {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,ready:true,recent:true,event:'Breakout'}]})}
           if(p==='/watchlist')window.saved=JSON.parse(options.body)
           return old(p,options)
          }
@@ -114,17 +117,33 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         }""")
         page.wait_for_selector('.scanStock',timeout=3000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        assert 'unavailable' in page.inner_text('#regime')
+        page.click('#showPicks')
+        assert 'INFY 7/8' in page.inner_text('#leaders')
+        assert page.locator('.scanStock').count()==1
         page.select_option('#scanFilter',label='Breakdown')
         assert not page.locator('.scanStock').count()
         page.get_by_text('Clear filters',exact=True).click(timeout=3000)
         assert page.locator('.scanStock').count()==1
         assert page.evaluate("window.fetchBackup=window.fetch;true")
+        page.evaluate('''()=>{
+         const rows=Array.from({length:21},(_,i)=>({symbol:'TEST'+i,frames:[],stamp:10000,price:100,
+          recent:i<20,ready:true,score:i===0?5:6,direction:i<12||i===20?1:-1}))
+         window.fetch=async()=>({ok:true,json:async()=>({now:10000,total:50,done:21,rows})})
+         window.dispatchEvent(new Event('hashchange'))
+        }''')
+        page.wait_for_function("el('regime').textContent==='Bullish breadth'",timeout=3000)
+        assert '20 ready' in page.inner_text('#breadthDetail')
+        page.click('#showPicks')
+        assert page.locator('.scanStock').count()==11
+        page.select_option('#scanFilter',label='All stocks')
         page.evaluate('''() => {
          window.fetch=async()=>({ok:true,json:async()=>({now:22800,total:50,done:1,rows:[
            {symbol:'INFY',stamp:22800,price:102,frames:[],ready:false,score:0,recent:true}]})})
          window.dispatchEvent(new Event('hashchange'))
         }''')
         page.get_by_text('Warming up',exact=True).wait_for(timeout=3000)
+        assert 'No qualifying' in page.inner_text('#leaders')
         assert '12:05 IST' in page.locator('#scanner').inner_text()
         page.evaluate("window.fetch=window.fetchBackup;window.dispatchEvent(new Event('hashchange'))")
         page.get_by_text('Paper review',exact=True).wait_for(timeout=3000)
@@ -181,6 +200,15 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
           window.confirm=()=>true
           return refresh()
         }""")
+        assert '100.0%' in page.inner_text('#exposure') and '200' in page.inner_text('#exposure')
+        page.evaluate('''async()=>{
+          const state=await (await fetch('/state')).json()
+          const [pos]=state.positions
+          const add=(symbol,quantity)=>({...pos,config:{...pos.config,symbol,quantity}})
+          await updatePortfolio({...state,positions:[...state.positions,add('BSE:INFY',1),add('NSE:TCS',1)]})
+          if(!el('exposure').textContent.includes('75.0%')||el('exposure').querySelectorAll('progress').length!==2)throw Error('Exposure')
+          await updatePortfolio(state)
+        }''')
         assert page.locator('.holding').count()==2
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         page.select_option('#holdingFilter',label='Waiting')
@@ -193,6 +221,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.evaluate("location.hash='journal'")
         with page.expect_download(timeout=4000) as download:
             page.click('#exportJournal',timeout=3000)
+        assert '2/4 wins' in page.inner_text('#performance')
         risks=page.locator('#metrics strong').all_text_contents()
         assert '5.00' in risks[4] and '1.00' in risks[5] and risks[6]=='2',risks
         csv=download.value.path().read_text(encoding='utf8')

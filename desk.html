@@ -55,12 +55,15 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <div class=flex><h2>NIFTY 50 · NSE</h2><span id=scanStatus class=muted>Loading…</span></div>
 <p>Ranked by matching votes across 1m and 5m candles. Public quotes may lag. Only recent, aligned stocks receive a score.</p>
 <div class=scanTools><input type=search id=scanSearch placeholder="Find a symbol" aria-label="Find a symbol">
-<select id=scanFilter aria-label="Filter scanner"><option>All stocks</option><option>Bullish</option><option>Bearish</option><option>Breakout</option><option>Breakdown</option><option>Volume ≥ 2×</option><option>Ranked</option></select>
+<select id=scanFilter aria-label="Filter scanner"><option>All stocks</option><option>Bullish</option><option>Bearish</option><option>Breakout</option><option>Breakdown</option><option>Volume ≥ 2×</option><option>Ranked</option><option>Shortlist</option></select>
 <span id=scanCount class=muted></span></div>
 <details><summary>How to read the scan</summary>
 <p>EMA 9/21, RSI 14, MACD histogram and VWAP each vote up, down or neutral. Each timeframe needs a net two votes in the same direction, with at least 34 consecutive candles. The score counts supporting votes out of eight. It is not a probability.</p>
 <p>Breakouts and breakdowns compare the last completed minute close with the previous 20 highs and lows. Volume compares with the same 20-minute average. Times are IST. Paper review opens the separate 1m Trend + RSI strategy. No orders are sent.</p></details>
 <div id=scanMsg role=status></div></section>
+<article class=card><div class=flex><strong id=regime></strong><button type=button class="compact subtle" id=showPicks>Shortlist</button></div>
+<p id=breadthDetail class=muted></p><div id=leaders></div>
+<small>Recent, ready stocks only. Regime needs 20 stocks and 60% agreement for a trend. Shortlist requires at least 6 of 8 bullish votes. Scores are historical observations.</small></article>
 <div id=scanRows></div></div>
 <div id=alerts hidden>
 <section class=card><h2>New market alert</h2>
@@ -82,7 +85,7 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <div id=performanceStats class=metrics></div></section>
 <section class=card><div class=flex><h2 id=holdingCount>Active trades</h2><select id=holdingFilter aria-label="Trade status"><option>All</option><option>Open</option><option>Waiting</option></select></div>
 <p class=muted>Waiting entries reserve cash at the limit. Exits use the next available price. Simulated gross returns exclude costs.</p>
-<p role=status id=orderResult></p><div id=holdingRows></div></section>
+<p role=status id=orderResult></p><div id=exposure></div><div id=holdingRows></div></section>
 </div>
 <div id=desk>
 <section class=slab id=watch><div class=tools><h2>Watchlists</h2><select aria-label="Watchlist" id=listName></select>
@@ -136,6 +139,8 @@ body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 <label>Stop ₹<input required name=stop type=number step=.01></label><label>Target ₹<input required name=target type=number step=.01></label>
 <div id=paperTools class=tools style="width:100%">
 <label>Share sizing<select id=sizing><option value=manual>Manual</option><option value=auto>Automatic</option></select></label>
+<div id=riskSlices hidden><small>Set once from remaining risk · ₹200 maximum</small><div class=flex>
+<button type=button class="compact subtle">10%</button><button type=button class="compact subtle">25%</button><button type=button class="compact subtle">50%</button></div></div>
 <label id=sizeLabel hidden>Risk per trade ₹<input id=sizeRisk type=number min=0.01 max=200 step=0.01 value=100 disabled></label>
 <label>Trailing distance ₹<input id=trail type=number min=0.01 step=0.01 placeholder="Off"></label>
 <small>Optional per-share distance below the highest sampled price. The stop only moves up.</small></div>
@@ -143,7 +148,7 @@ body{max-width:1080px}h1{font-size:24px;letter-spacing:-.6px}
 <p id=notice></p><p>Stop &lt; entry ≤ limit &lt; target. Maximum ₹10,000 order value and ₹200 planned risk. Actual loss can exceed this.</p></section>
 <section id=brokerBox hidden><h2 id=phase>Connecting…</h2><pre id=position></pre><p id=error></p><button id=halt>Stop strategy & request exit</button><p>Verify exits in Kite. Partial fills, outages and rejected orders require manual action.</p><div id=openAnalysis class=muted></div><details id=activity><summary>Activity log</summary><pre id=events></pre></details></section></main>
 </div><div id=ledger><section id=journal class=slab><div class=tools><h2>My paper journal</h2><button id=exportJournal disabled>Export CSV</button><select id=filter aria-label="Journal symbol"><option value="">All stocks</option></select></div>
-<div class=metrics id=metrics></div><p class="muted">Drawdown tracks declines from peak cumulative gross profit on priced exits in this selection, up to 500 saved trades. Open positions excluded.</p><div id=history></div><div class=muted>Gross results exclude charges and slippage. R is gross P&amp;L divided by initial risk. Only new paper trades are recorded.</div></section>
+<div class=metrics id=metrics></div><p class="muted">Drawdown tracks declines from peak cumulative gross profit on priced exits in this selection, up to 500 saved trades. Open positions excluded.</p><div id=performance></div><div id=history></div><div class=muted>Gross results exclude charges and slippage. R is gross P&amp;L divided by initial risk. Only new paper trades are recorded.</div></section>
 </div><p id=hours class=muted>IST · New entries 09:16–15:00. Exit requested at 15:10. Public paper trades use sampled prices up to 30 seconds old. Older prices pause fills. No slippage, depth or fees are modeled. Kite is required for real orders.</p>
 </div><script>
 const el=id=>document.getElementById(id)
@@ -224,6 +229,14 @@ window.addEventListener('pulseState',event=>{
  if(!messages.length)el('alertList').textContent='No public paper fills yet.'
  summary()
 })
+for(const button of el('riskSlices').querySelectorAll('button')){
+ button.onclick=()=>{
+  if(!onlineRisk||!riskState||ticket.mode.value==='live'||el('sizing').value!=='auto')return
+  const paise=Math.floor(Math.round(riskState.remaining*100)*parseInt(button.textContent)/100)
+  el('sizeRisk').value=(Math.min(20000,paise)/100).toFixed(2)
+  summary()
+ }
+}
 function summary(){
  const [entry,limit,stop,target]=['entry','limit','stop','target'].map(k=>Number(ticket[k].value))
  const paper=ticket.mode.value!=='live',auto=paper&&el('sizing').value==='auto'
@@ -232,6 +245,7 @@ function summary(){
  const unit=cents(limit)-cents(stop)
  const buyingPower=paper?Math.min(10000,riskState?.cash??10000):10000
  el('paperTools').hidden=!paper
+ el('riskSlices').hidden=!auto
  el('sizeLabel').hidden=el('sizeRisk').disabled=!auto
  el('sizeRisk').required=auto
  el('trail').disabled=!paper

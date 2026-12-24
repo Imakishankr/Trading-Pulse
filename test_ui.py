@@ -43,6 +43,11 @@ with sync_playwright() as pw:
         page.click('#compareRows button',timeout=3000)
         assert page.locator('#compareRows tr').first.get_attribute('class')=='selected'
         page.select_option('#windowSize','63')
+        page.click('#walk summary')
+        assert page.locator('#walkRows tr').count()==1
+        page.fill('#trailPct','10')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.fill('#trailPct','0')
         assert '63 sessions' in page.inner_text('#sample')
         page.select_option('#mode',index=3)
         page.fill('#fees','2')
@@ -57,6 +62,22 @@ with sync_playwright() as pw:
         page.evaluate("""()=>{
           const bars=[['a',999,0,0,1],['b',100,0,0,90],['c',120,0,0,20]]
           const p={cash:1000,units:2,fees:1,slip:100}
+          const opt={cash:1000,units:1,fees:0,slip:0,trailPct:10}
+          const days=[['a',100,100,100,100],['b',100,120,95,115],['c',105,110,102,108]]
+          const gap=replayDaily(days,[1,1,1],1,opt)
+          if(gap.net!==5||gap.trades[0][7]!=='Trailing gap')throw Error('Trailing lookahead')
+          days[2][1]=110
+          if(replayDaily(days,[1,1,1],1,opt).net!==8)throw Error('Stop price')
+          days[1][3]=89
+          if(replayDaily(days,[1,0,0],1,opt).net!==-10)throw Error('Entry stop')
+          const series=Array.from({length:85},(_,i)=>[String(i),100,110,99,105])
+          const on=series.map(()=>1),off=series.map(()=>0)
+          const fold=()=>walkForward(series,[on,off,off,on],1,opt)
+          const first=fold()
+          if(first.length!==2||first[0].id!==0||first[0].dates!=='43 – 63'||first[1].dates!=='64 – 84')throw Error('Fold boundaries')
+          series[43]=['43',50,60,49,59]
+          if(fold()[0].train!==first[0].train||fold()[0].net===first[0].net)throw Error('Holdout leakage')
+          if(walkForward(series,[off,off,off,on],1,opt)[0].count||walkForward(series,[on,on,on,on],23,opt).length)throw Error('Insufficient data')
           const x=replayDaily(bars,[1,-1,1],1,p)
           if(Math.abs(x.net-33.6)>1e-8||x.gross!==40||x.dd!==2.3||x.trades[0][2]!==101)throw Error(JSON.stringify(x))
           const z=replayDaily(bars,[0,0,1],1,p)

@@ -71,10 +71,22 @@
   box.append(actions)
   return box
  }
+ const qualified=r=>r.recent&&r.ready&&r.direction===1&&r.score>=6
+ function discovery(){
+  const ready=rows.filter(r=>r.recent&&r.ready)
+  const n=ready.length,up=ready.filter(r=>r.direction===1).length,down=ready.filter(r=>r.direction===-1).length
+  el('regime').textContent=n<20?'Regime unavailable':up>=n*.6?'Bullish breadth':down>=n*.6?'Bearish breadth':'Mixed breadth'
+  el('breadthDetail').textContent=n+' ready · '+up+' bullish · '+down+' bearish · '+(n-up-down)+' mixed'
+  const picks=rows.filter(qualified)
+  el('showPicks').textContent='Shortlist ('+picks.length+')'
+  el('leaders').textContent=picks.slice(0,5).map(r=>r.symbol+' '+r.score+'/8').join(' · ')||'No qualifying stocks'
+ }
+ el('showPicks').onclick=()=>{el('scanFilter').value='Shortlist';el('scanSearch').value='';draw()}
  function draw(){
+  discovery()
   const filter=el('scanFilter').value,query=el('scanSearch').value.trim().toUpperCase()
   const matches=rows.filter(r=>r.symbol.includes(query)&&(
-   filter==='All stocks'||filter===trend(r)||filter===r.event||
+   filter==='All stocks'||(filter==='Shortlist'&&qualified(r))||filter===trend(r)||filter===r.event||
    (filter==='Volume ≥ 2×'&&r.unusual)||(filter==='Ranked'&&r.score)))
   el('scanCount').textContent=matches.length+' shown · '+rows.filter(r=>r.score).length+' ranked'
   feedback.textContent=explain()

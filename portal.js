@@ -110,6 +110,23 @@
    await Promise.all([0,1].map(async()=>{while(queue.length&&watching())await getPrice(queue.shift())}))
   }finally{watchBusy=false;drawTiles()}
  }
+ function performanceByRules(valid){
+  const box=el('performance'),groups=new Map()
+  box.replaceChildren()
+  if(!valid.length)return
+  for(const t of valid){
+   const key=rulesText({...t.config,rules:[...(t.config.rules||[])].sort()})
+   if(!groups.has(key))groups.set(key,{name:key,n:0,wins:0,gross:0})
+   const g=groups.get(key)
+   g.n++;g.wins+=Number(t.gross>0);g.gross+=Math.round(t.gross*100)
+  }
+  box.append(node('h3','Gross results by entry rules'))
+  for(const g of [...groups.values()].sort((a,b)=>b.gross-a.gross)){
+   const line=node('p',g.name+' · '+g.wins+'/'+g.n+' wins · ')
+   line.append(node('strong',money(g.gross/100),color(g.gross)),node('small',' · '+money(g.gross/100/g.n)+' per trade'))
+   box.append(line)
+  }
+ }
  function paintJournal(){
   const rows=journal.filter(t=>!el('filter').value||el('filter').value===t.config.symbol)
   el('exportJournal').disabled=!rows.length
@@ -122,6 +139,7 @@
    a.download='pulse-paper-journal.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
   }
   const valid=rows.filter(t=>Number.isFinite(t.gross)),sum=valid.reduce((a,t)=>a+t.gross,0)
+  performanceByRules(valid)
   const stats=[['Priced exits',String(valid.length)],['Gross P&L',valid.length?money(sum):'—'],['Win rate',valid.length?(valid.filter(t=>t.gross>0).length/valid.length*100).toFixed(1)+'%':'—'],['Average trade',valid.length?money(sum/valid.length):'—']]
   let peak=0,balance=0,drawdown=0,losses=0,streak=0
   for(const t of [...valid].reverse()){
@@ -191,7 +209,31 @@
  window.addEventListener('hashchange',()=>setTimeout(resumeWatch,0))
  document.addEventListener('visibilitychange',resumeWatch)
  let holdings=[]
+ function concentration(){
+  const box=el('exposure'),weights=new Map()
+  box.replaceChildren()
+  let total=0
+  for(const t of holdings){
+   if(t.phase!=='Open')continue
+   const ticker=t.config.symbol.split(':').pop()
+   const cost=Math.round(t.fill*100)*t.config.quantity
+   if(!Number.isFinite(cost)||cost<=0){box.textContent='Exposure unavailable · missing fill';return}
+   weights.set(ticker,(weights.get(ticker)||0)+cost)
+   total+=cost
+  }
+  if(!total)return
+  box.append(node('h3','Open exposure · '+money(total/100)),
+   node('small','Share of entry cost across open positions. Matching NSE and BSE tickers are combined. Cash and pending entries excluded.'))
+  for(const [ticker,cost] of [...weights].sort((a,b)=>b[1]-a[1])){
+   const line=node('p',ticker+' · '+money(cost/100)+' · '+(100*cost/total).toFixed(1)+'% ')
+   const bar=node('progress','')
+   bar.max=total;bar.value=cost;bar.setAttribute('aria-label',ticker+' share of open cost')
+   bar.style.cssText='width:100%;accent-color:#36c89c'
+   line.append(bar);box.append(line)
+  }
+ }
  function drawHoldings(){
+  concentration()
   const filter=el('holdingFilter').value,box=el('holdingRows')
   const rows=holdings.filter(t=>filter==='All'||t.phase===filter)
   const cards=rows.map(t=>{

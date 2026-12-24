@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 1.2.0 — 24 December 2026
+
+- Added a bullish scanner shortlist and a coverage-aware market breadth label.
+- Added paper budget shortcuts, open ticker concentration and personal journal performance by entry rules.
+- Added rolling holdout comparisons and optional trailing stops to Strategy lab. Trade CSV includes the trailing percentage.
+- No changes to execution, account storage, permissions or the Windows relay. Refresh open browser tabs after upgrading.
+
 ## 1.1.0 — 24 December 2026
 
 - Compare completed 1, 5 and 15 minute intervals and inspect indicator votes.
