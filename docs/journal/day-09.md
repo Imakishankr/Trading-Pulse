@@ -25,3 +25,9 @@ Set trailing stop to zero to disable it. For a 10% trail on a ₹100 entry, the 
 ## Test coverage
 
 Browser fixtures check fresh and stale rows, the 60% boundary, insufficient coverage, combined exchange weights, pending order exclusion, risk shortcuts and personal results. Historical fixtures check fold boundaries, future price isolation, insufficient history, no signals, same-day stops, next-day ratchets and gaps. Simulations cannot establish future profitability.
+
+## Deployment verification
+
+All 14 local suites, the isolated sign-in and public quote check and [GitHub checks](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51515016802) passed for 913c4da. Ubuntu verified the archive checksum and passed four staged suites before the guarded upgrade. State and application files were backed up. The service was active and enabled on v1.2.0. All four deployed application files matched the archive.
+
+Desktop and HTTPS sign-in responded. Both routes denied anonymous access to scanner, state and portfolio. HTTPS also required authentication for charts. The local chart simulation with a 3% trailing setting returned seven matching rounds at 390 and 1366 pixels with no browser errors or horizontal page overflow. Wi-Fi checks ran from the host. No physical phone or live broker order was tested.
