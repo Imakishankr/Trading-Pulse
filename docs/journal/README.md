@@ -15,6 +15,10 @@ Each entry records one working day. It explains what changed, why we made those 
 | [Day 9](day-09.md) | 24 December 2026 | Added scanner discovery, paper risk and concentration views, walk-forward tests and trailing simulations. |
 | [Day 10](day-10.md) | 24 December 2026 | Added a separate NSE research observer and published the first historical evaluation. |
 
+## Planned work
+
+Use the [Days 11–20 checklist](../../TODO.md) to choose the next task. Record completed work and test evidence here.
+
 ## Add the next entry
 
 1. Copy [the entry template](template.md) to day-11.md for the next working day. Continue in sequence.

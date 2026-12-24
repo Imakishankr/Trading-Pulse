@@ -6,6 +6,8 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 
 **[Illustrated user guide (PDF, 6 pages)](docs/Trading-Pulse-User-Guide.pdf)** - Follow a simulated RELIANCE trade from the scanner and watchlist through entry, stop-loss, exit and journal review in v1.3.1. The portal links are specific to the local network.
 
+**[Development to-do list · Days 11–20](TODO.md)** — Start with Day 11 market data quality, then follow the implementation and testing checklist for each milestone.
+
 ## Project status
 
 **Day 3 deployed · v0.6.0** — The NIFTY 50 scanner and paper review are available on PC and trusted Wi-Fi devices. The owner manages [users and permissions](#users-and-permissions). See the [Day 3 checklist](docs/journal/day-03.md#deployment-checklist) for verification and remaining device checks.
