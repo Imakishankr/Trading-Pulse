@@ -4,6 +4,8 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 
 **[v1.3.1 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.3.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Day 10](docs/journal/day-10.md) · [Release history](CHANGELOG.md)
 
+**[Illustrated user guide (PDF, 6 pages)](docs/Trading-Pulse-User-Guide.pdf)** - Follow a simulated RELIANCE trade from the scanner and watchlist through entry, stop-loss, exit and journal review in v1.3.1. The portal links are specific to the local network.
+
 ## Project status
 
 **Day 3 deployed · v0.6.0** — The NIFTY 50 scanner and paper review are available on PC and trusted Wi-Fi devices. The owner manages [users and permissions](#users-and-permissions). See the [Day 3 checklist](docs/journal/day-03.md#deployment-checklist) for verification and remaining device checks.
