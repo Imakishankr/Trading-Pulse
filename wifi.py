@@ -6,7 +6,7 @@ from pathlib import Path
 import ssl, re, json, os
 
 ROOT=Path(__file__).resolve().parent
-GET=set('/ /users /state /overview /portfolio /scanner /scanner.js /dashboard.js /dashboard.css /portal.js /charts /snapshot.js /prices.js'.split())
+GET=set('/ /users /state /overview /portfolio /scanner /scanner.js /dashboard.js /dashboard.css /portal.js /charts /symbols/NSE /symbols/BSE /symbols/lookup /snapshot.js /prices.js'.split())
 POST=set('/alerts /login /logout /strategy /watchlist /users'.split())
 
 
@@ -18,6 +18,8 @@ class Portal(BaseHTTPRequestHandler):
             return self.send_error(403)
         headers={'Host':'127.0.0.1:8771','X-Wifi':'1','Cookie':self.headers.get('Cookie','')}
         headers['Accept-Encoding']=self.headers.get('Accept-Encoding','identity')
+        if self.path=='/symbols/lookup':
+            headers['X-Pulse-Query']=self.headers.get('X-Pulse-Query','')
         if self.path=='/scanner' and self.headers.get('X-Pulse-Scan'):
             headers['X-Pulse-Scan']=self.headers['X-Pulse-Scan'][:1024]
         body=None

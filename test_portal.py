@@ -41,6 +41,9 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
             c.close()
             return response.getheader('Set-Cookie')
         remote('/charts',401)
+        remote('/symbols/lookup',401)
+        remote('/symbols/NSE',401)
+        remote('/symbols/BSE',401)
         remote('/alerts',401,dict(action='create'))
         remote('/login',403,{'x':1},'https://other.invalid')
         remote('/view/data',404)
@@ -50,15 +53,21 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         assert '; Secure' in session
         remote('/users',200,cookie=session.split(';')[0])
         import gzip
-        def transfer(path,encoding,token=''):
+        def transfer(path,encoding,token='',query=''):
             c=HTTPConnection(*relay.server_address)
             c.request('GET',path,headers={'Host':relay.host,'Cookie':session.split(';')[0],
-                      'Accept-Encoding':encoding,'X-Pulse-Scan':token})
+                      'Accept-Encoding':encoding,'X-Pulse-Scan':token,'X-Pulse-Query':query})
             res=c.getresponse()
             body=res.read()
             assert res.status==200 and len(body)==int(res.getheader('Content-Length'))
             c.close()
             return res.getheader('Content-Encoding'),body
+        with patch('app.lookup',return_value=[['TCS','Tata Consultancy']]) as lookup:
+            assert json.loads(transfer('/symbols/lookup','identity',query='tata con')[1])[0][0]=='TCS'
+            lookup.assert_called_once_with('tata con')
+        with patch('app.directory',return_value=b'[]'):
+            for ex in ('NSE','BSE'):
+                assert transfer('/symbols/'+ex,'identity')[1]==b'[]'
         for url in ['/charts','/dashboard.js','/prices.js']:
             enc,body=transfer(url,'br, gzip')
             plain,original=transfer(url,'gzip;q=0')

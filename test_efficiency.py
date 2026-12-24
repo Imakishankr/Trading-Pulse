@@ -22,6 +22,13 @@ def respond(route):
     calls[path]+=1
     if path in files:
         route.fulfill(content_type='text/html' if path=='charts' else 'text/javascript',body=files[path])
+    elif path=='symbols/NSE':
+        route.fulfill(json=[['TCS','Tata Consultancy Services'],['TATASTEEL','Tata Steel'],['M&M','Mahindra & Mahindra']])
+    elif path=='symbols/BSE':
+        route.fulfill(json=[['TATACOMM','Tata Communications']])
+    elif path=='symbols/lookup':
+        assert route.request.headers['x-pulse-query']=='tata'
+        route.fulfill(json=[['TATASTEEL','Tata Steel']])
     elif path.startswith('quote/'):
         route.fulfill(json=series)
     elif path.startswith('market/'):
@@ -61,6 +68,31 @@ with sync_playwright() as pw:
     page.evaluate("""()=>{key='TCS.NS';render();return Promise.all([refresh(),refresh()])}""")
     assert calls['quote/TCS.NS']==1
     assert page.evaluate("analyze(data[key].bars)===analyze(data[key].bars)")
+    page.set_viewport_size({'width':390,'height':840})
+    page.fill('#ticker','ta')
+    assert calls['symbols/NSE']==0 and page.is_hidden('#matches')
+    page.fill('#ticker','tat')
+    page.wait_for_selector('#matches [role=option]',timeout=3500)
+    assert page.locator('#matches b').first.inner_text()=='TATASTEEL · NSE'
+    page.fill('#ticker','tata con')
+    assert page.locator('#matches b').all_text_contents()==['TCS · NSE']
+    page.fill('#ticker','tata')
+    assert calls['symbols/lookup']==0
+    page.click('#nseLookup',timeout=3000)
+    page.wait_for_function("document.querySelector('#msg').textContent.includes('symbol matches')",timeout=3000)
+    assert page.locator('#matches b').count()==1
+    page.fill('#ticker','m&m')
+    page.press('#ticker','ArrowDown')
+    page.press('#ticker','Enter')
+    page.wait_for_function("key==='M&M.NS'",timeout=3000)
+    assert calls['symbols/NSE']==1 and calls['symbols/lookup']==1
+    page.click('#ex button:has-text("BSE")',timeout=3000)
+    page.fill('#ticker','tat')
+    page.wait_for_selector('#matches b',timeout=3000)
+    assert page.is_hidden('#nseLookup') and 'TATACOMM · BSE' in page.inner_text('#matches')
+    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+    page.click('#matches b',timeout=3000)
+    page.wait_for_function("key==='TATACOMM.BO'",timeout=3000)
     assert not errors,errors
     browser.close()
 
@@ -77,3 +109,7 @@ with patch('app.urlopen',side_effect=provider) as mock:
         results=list(pool.map(app.fetch,['TEST.NS']*8))
     assert mock.call_count==1 and all(x==results[0] for x in results)
 print('PASS hidden tab pause, visible recovery, history deduplication and indicator reuse')
+
+with patch('app.directory',return_value=b'[["TCS","Tata Consultancy"]]'),patch('app.nse_symbols',return_value=['OLD','TCS','TCS']):
+    assert app.lookup('TATA')==[['TCS','Tata Consultancy']]
+print('PASS exchange search, keyboard, mobile, directory reuse and NSE MCP filtering')

@@ -1,5 +1,11 @@
 # Pulse release history
 
+## 1.2.1 — 24 December 2026
+
+- Watchlist autocomplete for NSE and BSE with local matching, keyboard navigation and touch selection.
+- Optional NSE MCP symbol lookup filters historical matches against the NSE directory.
+- Restart the Windows relay after upgrade to enable search over HTTPS.
+
 ## 1.2.0 — 24 December 2026
 
 - Added a bullish scanner shortlist and a coverage-aware market breadth label.

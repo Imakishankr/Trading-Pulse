@@ -8,7 +8,14 @@
 .venue{background:#0d1521;border:1px solid #26364b;border-radius:12px;padding:14px;line-height:1.8}
 .venue strong{font-size:22px;font-weight:600;letter-spacing:-.6px;margin-right:6px}
 .venue small,.depth,.note{font-size:12px;color:#a8b9d0}.depth{margin-top:6px;border-top:1px solid #243143;padding-top:6px}
-</style><script src="prices.js"></script><div class=note style="margin:12px 3%">Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><main><aside><div class=pad><div class=row><h3>Watchlist</h3><small class=end id=count></small></div><form id=add><input id=ticker placeholder="Add ticker, e.g. WIPRO" required maxlength=24 pattern="[A-Za-z0-9&amp;\-]+"><button class=on>+</button></form><small id=msg></small></div><div id=list></div></aside>
+#matches{max-height:260px;overflow:auto;margin:6px 0;border:1px solid var(--b);border-radius:9px}
+#matches [role=option]{padding:10px;cursor:pointer;overflow-wrap:anywhere}
+#matches [role=option]+div{border-top:1px solid var(--b)}
+#matches [aria-selected=true],#matches [role=option]:hover{background:#1b3841}
+#matches b{color:var(--g)}#matches small{display:block;margin-top:3px}
+</style><script src="prices.js"></script><div class=note style="margin:12px 3%">Yahoo Finance · Public quotes may be delayed. Each exchange has its own trade time. Refresh every 15 seconds.</div><main><aside><div class=pad><div class=row><h3>Watchlist</h3><small class=end id=count></small></div><form id=add><input id=ticker placeholder="Stock name or ticker" aria-label="Search stocks by company or ticker" autocomplete=off autocapitalize=characters spellcheck=false required maxlength=100 role=combobox aria-autocomplete=list aria-controls=matches aria-expanded=false><button class=on aria-label="Add ticker">+</button></form>
+<div id=matches role=listbox aria-label="Matching stocks" hidden></div><button type=button id=nseLookup hidden style="margin-top:6px;font-size:12px">Search NSE MCP</button>
+<small id=msg role=status></small></div><div id=list></div></aside>
 <div id=wrap><div id=pair></div><section><div class=row><strong id=symbol></strong><small id=company></small><span class=end id=signal></span></div>
 <div class=row style="margin:12px 0"><span id=price></span><b id=change></b><small id=date></small><nav id=ranges class=end></nav></div>
 <div class=row><small style="color:#7aaaff">━ EMA 9</small><small style="color:#ffc070">━ EMA 21</small><small><span id=interval>Daily candles</span> · Volume</small></div>
@@ -73,7 +80,7 @@ function analyze(b,method=0){
 function tabs(id,opts,current,fn){$(id).replaceChildren(...Object.entries(opts).map(([v,t])=>{let b=document.createElement('button');b.textContent=t;b.className=v==current?'on':'';b.onclick=()=>fn(v);return b}))}
 const paintPanel=typeof setupPanel==='function'?setupPanel():()=>{}
 function render(){
- tabs('ex',{NS:'NSE',BO:'BSE'},exchange,v=>{exchange=v;key=keys()[0];render();refresh();syncList()})
+ tabs('ex',{NS:'NSE',BO:'BSE'},exchange,v=>{exchange=v;clearSearch();key=keys()[0];render();refresh();syncList()})
  tabs('ranges',{1:'1D',21:'1M',63:'3M',126:'6M',250:'1Y'},period,v=>{period=+v;render()})
  $('count').textContent=keys().length+' stocks'
  $('list').replaceChildren(...keys().map(s=>{
@@ -298,10 +305,115 @@ async function refresh(force=false){
  $('status').textContent=failed.has(key)?'History cached':'Auto · 5 min'
  if(!document.hidden)render()
 }
-$('add').onsubmit=async e=>{e.preventDefault();let s=$('ticker').value.toUpperCase()+'.'+exchange
+const ticker=$('ticker'),matches=$('matches'),catalogs=new Map(),pendingCatalog=new Map()
+let cursor=-1,results=[],searchId=0
+const venue=()=>exchange==='NS'?'NSE':'BSE'
+const normalizeName=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'')
+function hideMatches(){
+ cursor=-1;results=[];matches.replaceChildren();matches.hidden=true
+ ticker.setAttribute('aria-expanded','false');ticker.removeAttribute('aria-activedescendant')
+}
+function clearSearch(){
+ searchId++;hideMatches();$('nseLookup').hidden=true;ticker.value='';$('msg').textContent=''
+}
+async function loadCatalog(ex){
+ if(!pendingCatalog.has(ex)){
+  const request=fetch('/symbols/'+ex,{signal:AbortSignal.timeout(9000)}).then(r=>{
+   if(!r.ok)throw Error()
+   return r.json()
+  }).then(rows=>catalogs.set(ex,rows)).finally(()=>pendingCatalog.delete(ex))
+  pendingCatalog.set(ex,request)
+ }
+ return pendingCatalog.get(ex)
+}
+function displayMatches(ex,query){
+ hideMatches()
+ const terms=query.toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean)
+ const joined=terms.join('')
+ const rows=new Map(catalogs.get(ex)||[])
+ for(const s of keys()){
+  const code=s.split('.')[0]
+  if(!rows.has(code))rows.set(code,data[s].name||code)
+ }
+ const candidates=[]
+ for(const [symbol,name] of rows){
+  const code=normalizeName(symbol),company=normalizeName(name)
+  const score=code===joined?0:code.startsWith(joined)?1:company.startsWith(joined)?2:
+   code.includes(joined)?3:company.includes(joined)?4:terms.every(t=>code.includes(t)||company.includes(t))?5:6
+  if(score<6)candidates.push({symbol,name,score})
+ }
+ results=candidates.sort((a,b)=>a.score-b.score||a.symbol.localeCompare(b.symbol)).slice(0,8)
+ showResults(ex)
+ $('msg').textContent=results.length?'':catalogs.has(ex)?'No matches. Try another name or enter a ticker.':'Searching…'
+}
+function showResults(ex){
+ for(const [i,item] of results.entries()){
+  const option=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small')
+  option.id='match-'+i;option.setAttribute('role','option');option.setAttribute('aria-selected','false')
+  title.textContent=item.symbol+' · '+ex;detail.textContent=item.name
+  option.append(title,detail);option.onmousedown=e=>e.preventDefault()
+  option.onclick=()=>selectStock(item.symbol);matches.append(option)
+ }
+ matches.hidden=!results.length;ticker.setAttribute('aria-expanded',String(!matches.hidden))
+}
+$('nseLookup').onclick=async()=>{
+ const query=ticker.value.trim()
+ if(venue()!=='NSE'||!/^[A-Za-z0-9&. -]{3,80}$/.test(query))return
+ const id=++searchId
+ $('msg').textContent='Checking NSE MCP…'
+ try{
+  const r=await fetch('/symbols/lookup',{headers:{'X-Pulse-Query':query},signal:AbortSignal.timeout(15500)})
+  if(!r.ok)throw Error()
+  const rows=await r.json()
+  if(id!==searchId)return
+  hideMatches();results=rows.map(([symbol,name])=>({symbol,name}))
+  showResults('NSE')
+  $('msg').textContent=results.length?'NSE MCP · symbol matches only':'No current NSE matches.'
+ }catch{if(id===searchId)$('msg').textContent='NSE MCP unavailable. Try local search.'}
+}
+async function suggest(){
+ const id=++searchId,query=ticker.value.trim(),ex=venue()
+ hideMatches();$('msg').textContent=''
+ $('nseLookup').hidden=!online||ex!=='NSE'||!/^[A-Za-z0-9&. -]{3,80}$/.test(query)
+ if(query.length<3||!normalizeName(query)){if(query)$('msg').textContent='Type at least 3 characters.';return}
+ displayMatches(ex,query)
+ if(catalogs.has(ex))return
+ try{
+  if(!online)throw Error()
+  await loadCatalog(ex)
+  if(searchId===id&&cursor<0)displayMatches(ex,query)
+ }catch{if(searchId===id)$('msg').textContent='Showing saved stocks only. You can still enter a ticker.'}
+}
+ticker.oninput=suggest
+ticker.onfocus=()=>{if(ticker.value)suggest()}
+ticker.onkeydown=e=>{
+ if(e.key==='Escape'){searchId++;hideMatches();$('msg').textContent='';return}
+ if(!results.length||!['ArrowDown','ArrowUp'].includes(e.key))return
+ e.preventDefault()
+ cursor=e.key==='ArrowDown'?(cursor+1)%results.length:cursor<=0?results.length-1:cursor-1
+ for(const [i,n] of [...matches.children].entries())n.setAttribute('aria-selected',String(i===cursor))
+ const active=matches.children[cursor]
+ ticker.setAttribute('aria-activedescendant',active.id);active.scrollIntoView({block:'nearest'})
+}
+document.addEventListener('click',e=>{
+ if(!e.composedPath().includes(matches)&&e.target!==$('nseLookup')&&!$('add').contains(e.target)&&(!matches.hidden||pendingCatalog.size)){
+  searchId++;hideMatches();$('msg').textContent=''
+ }
+})
+$('add').onsubmit=e=>{
+ e.preventDefault()
+ const code=results[cursor]?.symbol||ticker.value.trim().toUpperCase()
+ if(!/^[A-Z0-9&-]{1,24}$/.test(code)){$('msg').textContent='Select a company or enter its ticker.';return}
+ selectStock(code)
+}
+async function selectStock(code){
+ const id=++searchId,s=code+'.'+exchange
+ hideMatches();$('nseLookup').hidden=true;ticker.value=code
  if(!online&&!data[s]){$('msg').textContent='Run Start.cmd to add stocks';return}
  $('msg').textContent='Looking up…'
- if(data[s]||await update(s)){exchange=s.split('.')[1];key=s;$('ticker').value='';$('msg').textContent='';render();refresh();syncSelected()}
+ const found=data[s]||await update(s)
+ if(searchId!==id)return
+ if(found){key=s;clearSearch();render();refresh();syncSelected()}
  else $('msg').textContent='Ticker unavailable or insufficient history.'
 }
 $('refresh').onclick=()=>refresh(true)

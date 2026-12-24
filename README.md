@@ -2,7 +2,7 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
 
-**[v1.2.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.2.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Release history](CHANGELOG.md)
+**[v1.2.1 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.2.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
@@ -21,6 +21,12 @@ Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted W
 **Day 8 · v1.1.0** — Select an NSE or BSE symbol in the trade ticket and open **Compare strategies**. Review momentum across three intervals and inspect indicator votes. Set estimated fees and slippage to re-rank the session replay. The personal journal now shows realized drawdown and losing streaks. See the [methods and limitations](docs/journal/day-08.md).
 
 **Day 9 · v1.2.0** — Open Stock scanner for the automatic shortlist and breadth regime. In the paper ticket, choose Automatic for risk shortcuts. My portfolio shows open capital by ticker and Journal groups results by entry rules. Open Charts → Strategy lab for rolling walk-forward tests and simulated percentage trailing stops. Read [Day 9 methods and examples](docs/journal/day-09.md).
+
+**v1.2.1 · Watchlist search** — In Charts choose NSE or BSE and type three characters of a ticker or company name. Try TAT, HDF or Tata Con. Tap a result or use the arrow keys and Enter. Escape closes suggestions. Exact tickers still work with the + button. Selection opens the chart in the current browser watchlist. Shared lists and order tickets are unchanged.
+
+The VM caches the [NSE equity list](https://archives.nseindia.com/content/equities/EQUITY_L.csv) and [Kite BSE instruments](https://kite.trade/docs/connect/v3/market-quotes/) for six hours. Automatic matches use the browser's local list. Reload the page for a fresh directory request. If the directory cannot load, saved tickers remain searchable. Some symbols lack sufficient chart history.
+
+**Search NSE MCP** sends the typed query to the official [NSE Bhavcopy MCP](https://www.nseindia.in/nse-mcp) only when clicked. Pulse displays only symbols also found in the NSE directory. This optional lookup is for informational use. MCP prices do not enter the trading engine. Update Ubuntu and restart the updated Windows Wi-Fi relay for the new search routes.
 
 ## What you can do
 
@@ -70,13 +76,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-1.2.0.tar.gz user@VM_IP:
+    scp pulse-1.2.1.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-1.2.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-1.2.1.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -132,7 +138,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.2.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.2.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

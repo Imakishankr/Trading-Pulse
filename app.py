@@ -1,4 +1,4 @@
-import gzip
+import gzip, csv, io
 import json, re, time, threading, webbrowser, sys, math
 from pathlib import Path
 from urllib.request import Request,urlopen
@@ -36,6 +36,73 @@ def history(s):
         cache[s]=(time.time(),data)
     return data
 from market import public_quote
+directories = {}
+directory_locks = {exchange: threading.Lock() for exchange in ('NSE', 'BSE')}
+
+
+def directory(exchange):
+    """Cache a validated equity directory for each exchange. Never forward search text."""
+    with directory_locks[exchange]:
+        now = time.monotonic()
+        until, body = directories.get(exchange, (0, None))
+        if now >= until:
+            try:
+                url = ('https://archives.nseindia.com/content/equities/EQUITY_L.csv' if exchange=='NSE'
+                       else 'https://api.kite.trade/instruments/BSE')
+                with urlopen(url, timeout=6) as response:
+                    raw = response.read(8000001)
+                if len(raw) > 8000000:
+                    raise ValueError('oversize directory')
+                rows = csv.DictReader(io.StringIO(raw.decode('utf-8-sig')))
+                entries = {}
+                for r in rows:
+                    if exchange == 'NSE':
+                        symbol, name = r['SYMBOL'], r['NAME OF COMPANY']
+                    else:
+                        if r['exchange'] != 'BSE' or r['segment'] != 'BSE' or r['instrument_type'] != 'EQ':
+                            continue
+                        symbol, name = r['tradingsymbol'], r['name']
+                    if re.fullmatch('[A-Z0-9&-]{1,24}', symbol) and name.strip():
+                        entries[symbol] = name.strip()[:100]
+                if not entries:
+                    raise ValueError('empty directory')
+                body = json.dumps(sorted(entries.items()), separators=(',', ':')).encode()
+                directories[exchange] = (now + 21600, body)
+            except Exception:
+                directories[exchange] = (now + 60, body)
+        if not body:
+            raise ValueError('directory unavailable')
+        return body
+
+
+lookup_slots = threading.BoundedSemaphore(2)
+
+
+async def nse_symbols(query):
+    from mcp import ClientSession
+    from mcp.client.streamable_http import streamable_http_client
+    async with streamable_http_client('https://mcp.nseindia.in/bhavcopy/cm/mcp') as (reader, writer, _):
+        async with ClientSession(reader, writer) as session:
+            await session.initialize()
+            result = await session.call_tool('search_symbols', {'query': query})
+            if result.isError:
+                raise ValueError('lookup failed')
+            return [row['symbol'] for row in json.loads(result.content[0].text)['results']]
+
+
+def lookup(query):
+    import asyncio
+    async def run():
+        return await asyncio.wait_for(nse_symbols(query), timeout=8)
+    if not lookup_slots.acquire(blocking=False):
+        raise ValueError('busy')
+    try:
+        available = dict(json.loads(directory('NSE')))
+        return [[s,available[s]] for s in dict.fromkeys(asyncio.run(run())) if s in available][:8]
+    finally:
+        lookup_slots.release()
+
+
 class Handler(BaseHTTPRequestHandler):
     def market_body(self,body):
         """Compress public market data and assets only. Keep private responses separate."""
@@ -60,6 +127,16 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/prices.js':
                 body+=b'\n'+(root/'panel.js').read_bytes()
             mime='text/html' if self.path=='/' else 'text/javascript'
+        elif self.path == '/symbols/lookup':
+            query = self.headers.get('X-Pulse-Query','').strip()
+            if not re.fullmatch('[A-Za-z0-9&. -]{3,80}', query):return self.send_error(400)
+            try:body=json.dumps(lookup(query)).encode()
+            except Exception:return self.send_error(503)
+            mime='application/json'
+        elif self.path in ('/symbols/NSE', '/symbols/BSE'):
+            try:body=directory(self.path[-3:])
+            except Exception:return self.send_error(503)
+            mime='application/json'
         elif re.fullmatch(r'/market/[A-Z0-9&-]{1,24}[.](NS|BO)',self.path):
             try:body=json.dumps(dict(public_quote(self.path[8:]),serverTime=int(time.time())),allow_nan=False).encode()
             except Exception:return self.send_error(503)
