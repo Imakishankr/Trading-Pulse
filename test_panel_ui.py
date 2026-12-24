@@ -120,6 +120,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.wait_for_selector('.scanStock',timeout=3000)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         assert 'unavailable' in page.inner_text('#regime')
+        page.click('#researchPanel > summary')
         assert 'Rising' in page.inner_text('#researchStatus')
         assert 'TEST' in page.inner_text('#researchPicks')
         assert '1 / 1' in page.inner_text('#qualityStats')
@@ -137,8 +138,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         assert page.locator('.scanStock').count()==1
         assert page.evaluate("window.fetchBackup=window.fetch;true")
         page.evaluate('''()=>{
-         const rows=Array.from({length:21},(_,i)=>({symbol:'TEST'+i,frames:[],stamp:10000,price:100,
-          recent:i<20,ready:true,score:i===0?5:6,direction:i<12||i===20?1:-1}))
+         const rows=Array.from({length:21},(_,i)=>({symbol:'TEST'+i,frames:[0,1].map(k=>({closed:'12:05',values:{ema:[100,98],rsi:61.25,macd:.2,vwap:101},votes:i<12?{ema:1,rsi:1,vwap:1,macd:-1}:{ema:-1,rsi:-1,vwap:-1,macd:1}})),stamp:10000,price:100+i,
+          change:i-5,ratio:1+i/10,volume:500000,low:98,high:125,previous:100,event:i===20?'Breakout':'',
+          recent:i<20,ready:true,score:i===0?5:i===10?8:6,direction:i<12||i===20?1:-1}))
          window.fetch=async()=>({ok:true,json:async()=>({now:10000,total:50,done:21,rows})})
          window.dispatchEvent(new Event('hashchange'))
         }''')
@@ -146,6 +148,29 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         assert '20 ready' in page.inner_text('#breadthDetail')
         page.click('#showPicks')
         assert page.locator('.scanStock').count()==11
+        page.click('#researchPanel > summary')
+        page.select_option('#scanFilter',label='All stocks')
+        page.select_option('#scanSort',value='price')
+        assert page.locator('.scanToggle').first.inner_text()=='TEST19'
+        page.click('#sortDirection')
+        assert page.locator('.scanToggle').first.inner_text()=='TEST0'
+        page.locator('.scanToggle').first.click()
+        assert 'MACD' in page.locator('.scanExtra').first.inner_text()
+        page.click('#expandScan')
+        assert page.locator('.scanExtra:visible').count()==21
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.click('#expandScan')
+        assert not page.locator('.scanExtra:visible').count()
+        page.select_option('#scanFilter',label='Breakout')
+        assert not page.locator('.scanStock').count()
+        page.select_option('#scanFilter',label='High agreement')
+        assert page.locator('.scanToggle').all_text_contents()==['TEST10']
+        page.select_option('#scanFilter',label='All stocks')
+        page.check('#scanFresh')
+        assert page.locator('.scanStock').count()==20
+        page.select_option('#scanFilter',label='Delayed / unavailable')
+        assert not page.is_checked('#scanFresh')
+        assert page.locator('.scanToggle').all_text_contents()==['TEST20']
         page.select_option('#scanFilter',label='All stocks')
         page.evaluate('''() => {
          window.fetch=async()=>({ok:true,json:async()=>({now:22800,total:50,done:1,rows:[

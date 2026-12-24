@@ -2,7 +2,7 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
 
-**[v1.3.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.3.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Day 10](docs/journal/day-10.md) · [Release history](CHANGELOG.md)
+**[v1.3.1 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.3.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Day 10](docs/journal/day-10.md) · [Release history](CHANGELOG.md)
 
 ## Project status
 
@@ -78,13 +78,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-1.3.0.tar.gz user@VM_IP:
+    scp pulse-1.3.1.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-1.3.0.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-1.3.1.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -117,6 +117,14 @@ Keep the loopback SSH tunnel open and use http://127.0.0.1:8771 on the host. On 
 
 For v1.0.1 update both Ubuntu and Windows. Restart the Windows wifi.py relay after updating to enable compressed transfers and scanner updates. Keep an existing valid certificate. For a new installation run python wifi_cert.py with cryptography installed once, then python wifi.py. Use https://192.0.2.10:8780 with your own IP. The self-signed server certificate lasts 180 days. Verify the SHA-256 fingerprint against the host and configure device trust before signing in. Share only the public portal.crt from the Windows LocalAppData PulseTLS folder. Never share portal.key. If a device cannot trust a self-signed leaf, use a trusted LAN certificate with the correct IP and matching key. Retire the old HTTP relay before starting HTTPS.
 
+## Scanner list · v1.3.1
+
+Sort by ticker, price, daily percentage change, votes, relative volume or quote time. Select a desktop column heading or use the sort controls on any device. Recent quotes come first and missing values sort last within each group. Day % uses the previous close. Relative volume compares the most recent complete minute with the average of its previous 20 minutes. Day volume is a separate figure.
+
+Select a ticker or **Show all details** for the previous close, session high and low, total volume, completed minute close, prior 20-minute low and high, exact timestamp, and 1m and 5m EMA, RSI, MACD histogram and VWAP readings. The arrows above the RSI pair represent the net votes for each timeframe. Expand **Signal research** to see the separate observation record.
+
+**High agreement** filters for at least seven aligned votes with relative volume of at least 1.5×. This includes both bullish and bearish alignment. It does not estimate the chance of a profitable trade. Delayed, cached and unavailable rows remain inspectable and are excluded from current signal filters. No changes were made to the research rules or order execution.
+
 ## Day 3 scanner
 
 Sign in on PC or Wi-Fi with Scanner permission and open **Stock scanner**. Search for a symbol or select a filter. Expand a result for individual votes and candle times. **+ Watchlist** saves to the list selected in Watchlists. **Paper review** opens a fresh Trend + RSI review for a ranked bullish stock. Review the levels before applying a plan and starting a paper strategy.
@@ -140,7 +148,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.3.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.3.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

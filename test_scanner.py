@@ -20,7 +20,12 @@ def quote(sign=1):
 
 for sign in (1,-1):
     q=quote(sign)
+    q.update(previous=1000,volume=12345,high=1304,low=680)
     r=s.analyze(q)
+    assert r['close']==q['minutes'][174][4] and r['volume']==12345
+    assert r['ceiling']==max(b[2] for b in q['minutes'][154:174])
+    assert r['floor']==min(b[3] for b in q['minutes'][154:174])
+    assert r['change']==-99 and r['previous']==1000
     assert r['direction']==sign and r['strength']==8 and r['unusual']
     assert r['event']==('Breakout' if sign==1 else 'Breakdown')
     assert [f['closed'] for f in r['frames']]==['12:09','12:05']

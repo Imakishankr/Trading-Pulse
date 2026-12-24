@@ -40,11 +40,14 @@ def analyze(q):
     complete = (len(buckets) >= 34 and minute(buckets[-34][0]) == end // 5 * 5 - 170
                 and all(i in bars for i in range(end-34, end)))
     event, ratio = '', None
+    ceiling = floor = None
     if all(i in bars for i in range(end-21, end)):
         prior, last = ordered[-21:-1], ordered[-1]
-        if last[4] > max(b[2] for b in prior):
+        ceiling = max(b[2] for b in prior)
+        floor = min(b[3] for b in prior)
+        if last[4] > ceiling:
             event = 'Breakout'
-        elif last[4] < min(b[3] for b in prior):
+        elif last[4] < floor:
             event = 'Breakdown'
         baseline = sum(b[5] for b in prior)
         if baseline > 0:
@@ -56,7 +59,11 @@ def analyze(q):
     if ready and totals[0] * totals[1] > 0 and min(map(abs, totals)) >= 2:
         direction = 1 if totals[0] > 0 else -1
     strength = sum(v[k] == direction for k in RULES for v in votes) if direction else 0
-    row = dict(price=q['price'], stamp=q['stamp'], cached=bool(q.get('cached')),
+    previous = q.get('previous')
+    change = 100*(q['price']/previous-1) if previous and previous>0 else None
+    row = dict(previous=previous, change=change, high=q.get('high'), low=q.get('low'),
+               volume=q.get('volume'), ceiling=ceiling, floor=floor,
+               close=ordered[-1][4] if ordered else None, price=q['price'], stamp=q['stamp'], cached=bool(q.get('cached')),
                event=event, ratio=ratio, unusual=ratio is not None and ratio >= 2,
                ready=ready, direction=direction, strength=strength,
                frames=[dict(closed=r['closed'], values=r['values'], votes=r['votes'])

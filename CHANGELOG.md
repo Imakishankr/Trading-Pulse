@@ -1,5 +1,12 @@
 # Pulse release history
 
+## 1.3.1 — 24 December 2026
+
+- Replaced the stock card grid with a sortable scanner list, compact mobile rows and expandable indicator details.
+- Added daily change, high and low, previous close, total volume and prior 20-minute levels.
+- Added fresh-only, delayed and high-agreement filters. Delayed data no longer qualifies for directional, breakout or high-volume searches.
+- Refresh the portal after the Ubuntu upgrade. No relay changes are required.
+
 ## 1.3.0 — 24 December 2026
 
 - Introduced an observation-only NSE screen for scanner users. The existing shortlist and order engine are unchanged.

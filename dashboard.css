@@ -42,8 +42,6 @@ a,b,.good,.up{color:var(--mint)}a{text-decoration:none}.bad,.down{color:var(--re
 @media(max-width:960px){#rail{position:static;width:100%;padding:10px 14px;border-bottom:1px solid var(--line)}#links{flex-direction:row;flex-wrap:wrap;overflow:auto;margin:8px 0 0}#links a{padding:10px;font-size:13px}#workspace{margin:0;padding:14px}.foot{position:absolute;right:10px;top:8px;padding:10px}.foot small{display:none}.split{grid-template-columns:1fr}#sectors{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:650px){.three{gap:6px;grid-template-columns:1fr}#workspace .bench{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px;gap:7px}.bench strong{margin:0;font-size:16px}.bench small{width:100%}#workspace .card{padding:13px}#sectors button{padding:9px 5px}#sectors strong{font-size:15px}.movers{grid-template-columns:1fr}#plot{height:200px}#workspace .tools button{font-size:12px;padding:8px}#top{gap:9px}#session{font-size:12px}}
 
-#scanRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;align-items:start}
-#scanRows .card{margin:0;display:grid;gap:10px}
 .scanTools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .scanTools strong{font-size:16px;margin-right:auto}
 #scanner summary{cursor:pointer;color:var(--blue);padding:10px 0}
@@ -64,3 +62,77 @@ a,b,.good,.up{color:var(--mint)}a{text-decoration:none}.bad,.down{color:var(--re
 .alertRow,.activityItem{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .alertRow button{margin-left:auto}#activityRows{max-height:230px;overflow:auto}#monitor{padding:12px 0}#monitor summary{color:var(--mint);cursor:pointer}
 #hitNotice{display:block;padding:12px;background:var(--soft);border-left:3px solid var(--mint);margin:8px 0}
+
+#scanner{display:grid;gap:10px;min-width:0}
+#scanner>*{min-width:0}
+#scanner .scanTools{gap:8px}
+#scanner .scanCheck{display:flex;align-items:center;gap:6px;flex:none;min-width:0}
+#scanner .scanCheck input{margin:0;accent-color:var(--mint)}
+#scanner #scanSearch{flex:1;min-width:140px}
+#scanner #researchPanel{padding:2px 16px}
+#scanner #researchPanel[open]{padding-bottom:16px}
+#scanner #leaders{overflow-wrap:anywhere;font-weight:600}
+#scanRows{min-width:0;max-height:75vh;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:14px}
+#scanRows>p{margin:14px}
+#scanRows table{width:100%;border-collapse:separate;border-spacing:0;text-align:left;font-size:13px;white-space:nowrap}
+#scanRows :is(th,td){padding:10px 9px;border-bottom:1px solid var(--line);vertical-align:middle}
+#scanRows th{position:sticky;top:0;background:var(--soft);z-index:1;font-size:12px;color:var(--dim)}
+#scanRows .numeric,#scanRows th:nth-child(2),#scanRows th:nth-child(3){text-align:right}
+#scanRows small{display:block;font-size:11px;color:var(--dim);font-weight:400;margin-top:2px}
+#scanRows button{margin:0;font-size:12px;width:auto;padding:6px 8px}
+#scanRows .scanTools{gap:5px;max-width:104px}
+#scanRows :is(.scanToggle,.scanHeader){padding:5px 0;border:none;background:transparent;color:inherit;text-align:inherit}
+#scanRows .scanToggle{font-weight:730;color:var(--ink);font-size:13px}
+#scanRows .scanToggle:before{content:'▸';color:var(--blue);margin-right:6px}
+#scanRows .scanToggle[aria-expanded=true]:before{content:'▾'}
+#scanRows [aria-sort] button,#scanRows .scanToggle:hover{color:var(--mint)}
+.scanStock:hover,.scanStock:has([aria-expanded=true]){background:var(--soft)}
+.scanExtra td{white-space:normal;background:var(--base)}
+.scanDetail{padding:6px 10px;display:grid;gap:10px}
+.scanFacts,.indicatorLine{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));align-items:center}
+.indicatorLine{border-top:1px solid var(--line);padding-top:8px;grid-template-columns:1fr 1.8fr 1fr 1fr 1fr}
+#scanRows .scanStock td:first-child{position:sticky;left:0;background:var(--surface)}
+#scanRows th:first-child{left:0;z-index:2}
+@media(max-width:1050px){
+ #scanRows{max-height:none;overflow:visible}
+ #scanRows :is(table,tbody){display:block;white-space:normal}
+ #scanRows thead{display:none}
+ #scanRows .scanStock{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;border-bottom:1px solid var(--line);padding:8px 6px}
+ #scanRows .scanStock td{display:block;padding:6px;border:none;text-align:left;overflow-wrap:anywhere}
+ #scanRows .scanStock td:first-child{position:static;background:transparent}
+ #scanRows .scanStock td:before{display:block;content:attr(data-label);font-size:11px;color:var(--dim);margin-bottom:3px}
+ #scanRows .scanStock td:first-child{grid-column:span 1}
+ #scanRows .scanToggle{padding:0;overflow-wrap:anywhere;max-width:100%}
+ #scanRows .scanExtra,#scanRows .scanExtra td{display:block}
+ #scanRows .scanDetail{padding:5px}
+ #scanRows .scanFacts,#scanRows .indicatorLine{grid-template-columns:repeat(2,minmax(0,1fr));overflow-wrap:anywhere}
+ #scanRows .indicatorLine strong{grid-column:1/-1}
+ #scanRows .scanTools button{padding:6px;font-size:11px}
+ #scanner #scanSearch{flex-basis:100%}
+}
+
+#workspace #scanBreadth{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 18px;background:var(--surface);border:1px solid var(--line);padding:10px 16px}
+#scanBreadth #showPicks{grid-area:1/3/3/4;margin:0}
+#scanBreadth #breadthDetail{margin:0}
+#scanBreadth #leaders{grid-column:1/3;font-size:12px;color:var(--dim);font-weight:500}
+#scanner #researchPanel{background:var(--surface);border:1px solid var(--line)}
+#scanner .scanFeedback{margin:9px 0;font-size:12px}
+#scanRows .frameVotes{font-size:15px;font-weight:600}
+#scanner .scanTools>:is(button,input,select){margin:0}
+#scanner .scanTools{margin-top:8px}
+#scanRows .scanTools{margin:0}
+@media(max-width:750px){
+ #workspace #scanBreadth{grid-template-columns:1fr auto;padding:8px 12px;gap:4px}
+ #scanBreadth #showPicks{grid-area:1/2/3/3;font-size:12px}
+ #scanBreadth #breadthDetail{font-size:11px}
+ #scanBreadth #leaders{grid-column:1/3}
+ #scanner{gap:6px}
+ #scanner .scanTools{gap:6px}
+ #scanner .scanTools>:is(input,button,select),#scanner .scanCheck{padding:7px;font-size:12px}
+ #scanner #scanSearch{flex:1 1 120px;min-width:95px}
+ #scanner #scanFilter{max-width:46%}
+ #scanner #scanSort{max-width:34%}
+ #workspace #scanner>section.card{padding:10px 12px}
+ #scanner summary{padding:6px 0;font-size:12px}
+ #scanner #scanCount,#scanner #scanStatus{font-size:11px}
+}

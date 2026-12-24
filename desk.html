@@ -53,18 +53,23 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <div id=scanner hidden>
 <section class=card>
 <div class=flex><h2>NIFTY 50 · NSE</h2><span id=scanStatus class=muted>Loading…</span></div>
-<p>Ranked by matching votes across 1m and 5m candles. Public quotes may lag. Only recent, aligned stocks receive a score.</p>
+
 <div class=scanTools><input type=search id=scanSearch placeholder="Find a symbol" aria-label="Find a symbol">
-<select id=scanFilter aria-label="Filter scanner"><option>All stocks</option><option>Bullish</option><option>Bearish</option><option>Breakout</option><option>Breakdown</option><option>Volume ≥ 2×</option><option>Ranked</option><option>Shortlist</option></select>
+<select id=scanFilter aria-label="Filter scanner"><option>All stocks</option><option>Bullish</option><option>Bearish</option><option>Breakout</option><option>Breakdown</option><option>Volume ≥ 2×</option><option>Ranked</option><option>Shortlist</option><option>High agreement</option><option>Delayed / unavailable</option></select>
+<select id=scanSort aria-label="Sort scanner"><option value=score>Votes</option><option value=symbol>Stock</option><option value=price>Price</option><option value=change>Day %</option><option value=ratio>Relative volume</option><option value=stamp>Quote time</option></select>
+<button type=button class="compact subtle" id=sortDirection>Descending</button>
+<label class=scanCheck><input id=scanFresh type=checkbox> Recent only</label>
+<button type=button class="compact subtle" id=expandScan>Show all details</button>
 <span id=scanCount class=muted></span></div>
 <details><summary>How to read the scan</summary>
+<p>Breadth needs 20 ready stocks and 60% agreement. Shortlist requires 6+ bullish votes. Day % uses the previous close. Relative volume compares the last completed minute with the prior 20 minutes. High agreement requires 7 or 8 votes and at least 1.5× volume. Delayed quotes show historical values only. Expand a stock for exact readings and candle start times. The sort applies within recent and delayed groups.</p>
 <p>EMA 9/21, RSI 14, MACD histogram and VWAP each vote up, down or neutral. Each timeframe needs a net two votes in the same direction, with at least 34 consecutive candles. The score counts supporting votes out of eight. It is not a probability.</p>
 <p>Breakouts and breakdowns compare the last completed minute close with the previous 20 highs and lows. Volume compares with the same 20-minute average. Times are IST. Paper review opens the separate 1m Trend + RSI strategy. No orders are sent.</p></details>
 <div id=scanMsg role=status></div></section>
-<article class=card><div class=flex><strong id=regime></strong><button type=button class="compact subtle" id=showPicks>Shortlist</button></div>
+<article class=card id=scanBreadth><strong id=regime></strong><button type=button class="compact subtle" id=showPicks>Shortlist</button>
 <p id=breadthDetail class=muted></p><div id=leaders></div>
-<small>Recent, ready stocks only. Regime needs 20 stocks and 60% agreement for a trend. Shortlist requires at least 6 of 8 bullish votes. Scores are historical observations.</small></article>
-<article class=card id=researchPanel>
+</article>
+<details class=card id=researchPanel><summary>Signal research · View forward results and costs</summary>
 <div class=flex><h3>Signal research · NSE</h3><strong class=warn>No trade · observation only</strong></div>
 <p id=researchStatus role=status>Waiting for server…</p>
 <div id=researchPicks></div>
@@ -81,8 +86,8 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <details><summary>Latest observations</summary><div id=researchRecords></div></details>
 <details><summary>Historical check · 18–23 Dec 2026</summary>
 <p>4 NSE sessions · 7 signals · 3 profitable · −0.067% mean after 5 bps per side. Idealized minute availability. Too few observations to estimate future accuracy. Historical results stay separate from the forward record.</p></details>
-</article>
-<div id=scanRows></div></div>
+</details>
+<div id=scanRows role=region aria-label="NSE scanner results" tabindex=0></div></div>
 <div id=alerts hidden>
 <section class=card><h2>New market alert</h2>
 <p>One notification on the first qualifying sample. Alerts run on Ubuntu even when you sign out. They never place orders.</p>

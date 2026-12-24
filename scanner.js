@@ -2,19 +2,20 @@
 ;(()=>{
  const node=(tag,text='',cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n}
  const opened=new Set()
- const feedback=node('p','','muted')
+ const feedback=node('p','','muted scanFeedback')
  el('scanCount').parentElement.after(feedback)
  const minuteIST=t=>Math.floor((t+19800)/60)%1440
  function explain(){
   const recent=rows.filter(r=>r.recent)
   const missing=rows.filter(r=>!r.stamp).length
-  const summary=recent.length+' recent · '+(rows.length-recent.length-missing)+' delayed or cached · '+missing+' unavailable'
+  const late=rows.length-recent.length-missing
+  const summary=recent.length+' recent'+(late?' · '+late+' delayed or cached':'')+(missing?' · '+missing+' unavailable':'')
   if(!rows.length)return 'Waiting for public quotes…'
   if(!recent.length)return summary+'. Rankings need quotes within 30 seconds during market hours.'
   const ready=recent.filter(r=>r.ready)
   if(!ready.length&&minuteIST(received)<725){
    const count=Math.max(0,Math.floor((minuteIST(received)-555)/5))
-   return summary+'. Warming up · '+count+' of 34 five-minute intervals elapsed. Rankings start at 12:05 IST at the earliest. Range and volume filters work earlier.'
+   return summary+' · Warming up '+count+'/34 · Earliest ranking 12:05 IST.'
   }
   if(!ready.length)return summary+'. Waiting for 34 consecutive candles on both timeframes and valid volume.'
   return summary+' · '+ready.length+' ready'+(ready.some(r=>r.score)?'':'. No recent stocks agree across both timeframes.')
@@ -32,28 +33,81 @@
   el('preset').dispatchEvent(new Event('change',{bubbles:true}))
   location.hash='strategyPanel'
  }
- function card(r){
-  const box=node('section','','card scanStock')
-  const head=node('div','','scanTools')
-  head.append(node('strong',r.symbol),node('b',r.price?money(r.price):'Unavailable'))
-  box.append(head)
-  if(r.stamp){
-   const recent=r.recent&&r.stamp+30>=received
-   head.append(node('b',(recent&&r.score?r.score+'/8 · ':'')+(r.recent&&!r.ready&&minuteIST(received)<725?'Warming up':trend(r)),recent&&r.direction?(r.direction>0?'up':'down'):'muted'))
-   box.append(node('small',(recent?'Recent':r.cached?'Cached':'Delayed / closed')+' · '+date(r.stamp)+' IST','muted'))
-   const detail=node('details')
-   detail.open=opened.has(r.symbol)
-   detail.ontoggle=()=>{if(detail.isConnected)detail.open?opened.add(r.symbol):opened.delete(r.symbol)}
-   detail.append(node('summary',(r.event||'No range signal')+' · '+(r.ratio==null?'Volume unavailable':(r.unusual?'High volume ':'Volume ')+r.ratio.toFixed(2)+'×')))
-   r.frames.forEach(({closed,values,votes},i)=>{
-    detail.append(node('b',(i?'5m':'1m')+' · '+(closed||'—')))
-    for(const k of ['ema','rsi','macd','vwap']){
-     const v=values[k]
-     detail.append(node('div',k.toUpperCase()+' '+(Array.isArray(v)?v.join(' / '):v??'—')+' '+({1:'↑','-1':'↓',0:'·'}[votes[k]]||'')))
-    }
-   })
-   box.append(detail)
+ const columns=[['Stock','symbol'],['Price','price'],['Day %','change'],['Trend · votes','score'],['1m / 5m'],['Rel. volume','ratio'],['Range'],['Quote IST','stamp'],['Actions']]
+ let ascending=false,expanded=false
+ const finite=Number.isFinite
+ const cash=x=>finite(x)?money(x):'—'
+ const shade=x=>x>0?'up':x<0?'down':'muted'
+ const fastTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
+ function frameLabel(f){
+  const votes=['ema','rsi','macd','vwap'].map(k=>f?.votes?.[k])
+  if(!votes.every(finite))return '—'
+  const total=votes.reduce((sum,x)=>sum+x,0)
+  return total>=2?'↑':total<=-2?'↓':'·'
+ }
+ function detailFor(r){
+  const section=node('div','','scanDetail')
+  const market=node('div','','scanFacts')
+  const facts=[['Previous close',cash(r.previous)],['Day low / high',cash(r.low)+' / '+cash(r.high)],
+   ['Day volume',finite(r.volume)?r.volume.toLocaleString('en-IN'):'—'],['1m close',cash(r.close)],
+   ['Prior 20m low / high',cash(r.floor)+' / '+cash(r.ceiling)],['Last trade IST',r.stamp?date(r.stamp):'Unavailable']]
+  for(const [label,value] of facts){
+   const fact=node('div');fact.append(node('small',label),node('strong',value));market.append(fact)
   }
+  section.append(market)
+  for(const [i,f] of (r.frames||[]).entries()){
+   const line=node('div','','indicatorLine')
+   line.append(node('strong',(i?'5m':'1m')+' · '+(f.closed||'—')))
+   for(const k of ['ema','rsi','macd','vwap']){
+    const value=f.values[k],vote=f.votes[k]
+    const cell=node('div')
+    cell.append(node('small',k==='ema'?'EMA 9 / 21':k==='macd'?'MACD hist.':k.toUpperCase()),
+      node('span',(Array.isArray(value)?value.join(' / '):value??'—')+' '+({1:'↑','-1':'↓',0:'·'}[vote]||''),r.recent?shade(vote):'muted'))
+    line.append(cell)
+   }
+   section.append(line)
+  }
+  if(!r.recent||!r.ready)section.append(node('small',!r.recent?'No active signal. Readings are historical or unavailable.':'Incomplete candles or volume. Ranking withheld.'))
+  return section
+ }
+ function card(r){
+  const tr=node('tr','','scanStock')
+  function cell(value,cls=''){
+   const td=node('td','',cls)
+   td.dataset.label=columns[tr.children.length][0]
+   td.append(value)
+   tr.append(td)
+   return td
+  }
+  const toggle=node('button',r.symbol,'scanToggle')
+  toggle.dataset.focus=r.symbol
+  const detail=node('tr','','scanExtra'),body=node('td')
+  body.colSpan=columns.length;detail.append(body)
+  body.id='scanInfo-'+r.symbol
+  toggle.setAttribute('aria-controls',body.id)
+  function show(on){
+   detail.hidden=!on
+   toggle.setAttribute('aria-expanded',String(on))
+   if(on&&!body.firstChild)body.append(detailFor(r))
+  }
+  show(expanded?!opened.has(r.symbol):opened.has(r.symbol))
+  toggle.onclick=()=>{
+   if(opened.has(r.symbol))opened.delete(r.symbol);else opened.add(r.symbol)
+   show(detail.hidden)
+  }
+  cell(toggle)
+  cell(cash(r.price),'numeric')
+  cell(finite(r.change)?(r.change>0?'+':'')+r.change.toFixed(2)+'%':'—','numeric '+shade(r.change))
+  const status=!r.stamp?'Unavailable':r.cached?'Cached':!r.recent?'Delayed / closed':!r.ready&&minuteIST(received)<725?'Warming up':trend(r)
+  const signal=cell(node('strong',status,r.recent?shade(r.direction):'muted'))
+  signal.append(node('small',r.recent&&r.score?r.score+'/8 votes':'Unranked'))
+  const frames=r.frames||[]
+  const frameCell=cell(r.recent?[0,1].map(i=>frameLabel(frames[i])).join(' / '):'—','frameVotes')
+  frameCell.append(node('small','RSI '+[0,1].map(i=>frames[i]?.values?.rsi?.toFixed(1)??'—').join(' / ')))
+  cell(finite(r.ratio)?r.ratio.toFixed(2)+'×':'—',r.recent&&r.unusual?'warn':'')
+  cell(r.event||'—',r.recent&&r.event?shade(r.event==='Breakout'?1:-1):'muted')
+  const stamp=cell(r.stamp?fastTime.format(r.stamp*1000):'—')
+  if(r.stamp)stamp.append(node('small',r.recent?'Recent':date(r.stamp).slice(0,6)))
   const actions=node('div','','scanTools'),add=node('button','+ Watchlist','subtle'),list=el('listName').value
   add.title='Save to '+list
   add.disabled=!list
@@ -68,8 +122,9 @@
    paper.onclick=()=>{if(active()&&r.stamp+30>=received+(performance.now()-loaded)/1000)review(r.symbol);else poll()}
    actions.append(paper)
   }
-  box.append(actions)
-  return box
+  for(const btn of actions.children)btn.dataset.focus=r.symbol+'-'+btn.textContent
+  cell(actions)
+  return [tr,detail]
  }
  const qualified=r=>r.recent&&r.ready&&r.direction===1&&r.score>=6
  function discovery(){
@@ -79,25 +134,63 @@
   el('breadthDetail').textContent=n+' ready · '+up+' bullish · '+down+' bearish · '+(n-up-down)+' mixed'
   const picks=rows.filter(qualified)
   el('showPicks').textContent='Shortlist ('+picks.length+')'
-  el('leaders').textContent=picks.slice(0,5).map(r=>r.symbol+' '+r.score+'/8').join(' · ')||'No qualifying stocks'
+  el('leaders').textContent=picks.slice(0,3).map(r=>r.symbol+' '+r.score+'/8').join(' · ')||'No qualifying stocks'
  }
  el('showPicks').onclick=()=>{el('scanFilter').value='Shortlist';el('scanSearch').value='';draw()}
  function draw(){
   discovery()
   const filter=el('scanFilter').value,query=el('scanSearch').value.trim().toUpperCase()
-  const matches=rows.filter(r=>r.symbol.includes(query)&&(
-   filter==='All stocks'||(filter==='Shortlist'&&qualified(r))||filter===trend(r)||filter===r.event||
-   (filter==='Volume ≥ 2×'&&r.unusual)||(filter==='Ranked'&&r.score)))
-  el('scanCount').textContent=matches.length+' shown · '+rows.filter(r=>r.score).length+' ranked'
+  const sort=el('scanSort').value
+  const matches=rows.filter(r=>r.symbol.includes(query)&&(!el('scanFresh').checked||r.recent)&&(
+   filter==='All stocks'||(filter==='Delayed / unavailable'&&!r.recent)||r.recent&&(
+   (filter==='Shortlist'&&qualified(r))||filter===trend(r)||filter===r.event||
+   (filter==='High agreement'&&r.ready&&r.score>=7&&r.ratio>=1.5)||
+   (filter==='Volume ≥ 2×'&&r.unusual)||(filter==='Ranked'&&r.score))))
+  matches.sort((a,b)=>{
+   if(!!a.recent!==!!b.recent)return a.recent?-1:1
+   const x=a[sort],y=b[sort]
+   if(x==null||y==null)return x==null&&y==null?a.symbol.localeCompare(b.symbol):x==null?1:-1
+   return (ascending?1:-1)*(sort==='symbol'?x.localeCompare(y):x-y)||a.symbol.localeCompare(b.symbol)
+  })
+  el('scanCount').textContent=matches.length+' shown · '+rows.filter(r=>r.score&&r.recent).length+' ranked'
   feedback.textContent=explain()
-  const cards=matches.map(card)
-  if(!cards.length&&rows.length){
-   const reset=node('button','Clear filters','subtle')
-   reset.onclick=()=>{el('scanFilter').selectedIndex=0;el('scanSearch').value='';draw()}
-   const empty=node('section','No matching stocks. ','card')
-   empty.append(reset);cards.push(empty)
+  const host=el('scanRows'),focus=host.contains(document.activeElement)?document.activeElement.dataset.focus:null
+  const table=node('table'),head=node('thead'),headers=node('tr'),body=node('tbody')
+  for(const [label,key] of columns){
+   const th=node('th')
+   th.scope='col'
+   if(key){
+    const button=node('button',label+(sort===key?(ascending?' ↑':' ↓'):''),'scanHeader')
+    button.dataset.focus='sort-'+key
+    button.onclick=()=>{ascending=sort===key?!ascending:key==='symbol';el('scanSort').value=key;draw()}
+    th.append(button)
+    if(sort===key)th.setAttribute('aria-sort',ascending?'ascending':'descending')
+   }else th.textContent=label
+   headers.append(th)
   }
-  el('scanRows').replaceChildren(...cards)
+  head.append(headers);table.append(head,body)
+  for(const r of matches)body.append(...card(r))
+  el('sortDirection').textContent=ascending?'Ascending':'Descending'
+  if(matches.length){
+   host.replaceChildren(table)
+   if(focus)[...host.querySelectorAll('[data-focus]')].find(b=>b.dataset.focus===focus)?.focus({preventScroll:true})
+  }else{
+   const reset=node('button','Clear filters','subtle')
+   reset.onclick=()=>{el('scanFilter').selectedIndex=0;el('scanSearch').value='';el('scanFresh').checked=false;draw()}
+   host.replaceChildren(node('p',rows.length?'No matching stocks.':'Waiting for quotes…'))
+   if(rows.length)host.append(reset)
+  }
+ }
+ el('scanFresh').onchange=()=>{
+  if(el('scanFresh').checked&&el('scanFilter').value==='Delayed / unavailable')el('scanFilter').selectedIndex=0
+  draw()
+ }
+ el('scanSort').onchange=()=>{ascending=el('scanSort').value==='symbol';draw()}
+ el('sortDirection').onclick=()=>{ascending=!ascending;draw()}
+ el('expandScan').onclick=()=>{
+  expanded=!expanded;opened.clear()
+  el('expandScan').textContent=expanded?'Collapse details':'Show all details'
+  draw()
  }
  let research
  const percentMove=x=>Number.isFinite(x)?x.toFixed(2)+'%':'—'
@@ -162,7 +255,19 @@
   }
   performancePanel()
  }
- let loaded=0,lastData,version
+ let loaded=0,lastData,version,expiry
+ function expireRows(){
+  clearTimeout(expiry)
+  const now=received+(performance.now()-loaded)/1000
+  let delay=Infinity,changed=false
+  for(const r of rows){
+   if(!r.recent)continue
+   if(now>r.stamp+30){r.recent=false;r.score=0;changed=true}
+   else delay=Math.min(delay,r.stamp+30-now)
+  }
+  if(changed){lastData=null;draw()}
+  if(Number.isFinite(delay))expiry=setTimeout(expireRows,Math.ceil(delay*1000)+20)
+ }
  async function poll(){
   clearTimeout(next)
   if(!active()||busy)return
@@ -179,12 +284,16 @@
    el('scanStatus').textContent=(data.busy?'Scanning ':'Checked ')+data.done+'/'+data.total+' · '+date(received)+' IST'
    const viewKey=key+el('listName').value+Math.floor(received/300)
    if(viewKey!==lastData){draw();lastData=viewKey}
+   expireRows()
   }catch{
    lastData=null;version=null;rows=[];showResearch(null);draw();el('scanStatus').textContent='Scan unavailable · retrying'
   }finally{busy=false;if(active())next=setTimeout(poll,3000)}
  }
  el('scanSearch').oninput=draw
- el('scanFilter').onchange=draw
+ el('scanFilter').onchange=()=>{
+  if(el('scanFilter').value==='Delayed / unavailable')el('scanFresh').checked=false
+  draw()
+ }
  addEventListener('hashchange',poll)
  document.addEventListener('visibilitychange',poll)
  poll()
