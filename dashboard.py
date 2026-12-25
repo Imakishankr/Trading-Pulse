@@ -10,7 +10,7 @@ import threading
 import time
 
 from intelligence import market_context
-from market import IST, public_quote, positive
+from market import regular_day, IST, public_quote, positive
 
 BENCHMARKS = {'NIFTY 50': '^NSEI', 'NIFTY Bank': '^NSEBANK', 'SENSEX': '^BSESN'}
 SECTORS = {'IT': '^CNXIT', 'Auto': '^CNXAUTO', 'Pharma': '^CNXPHARMA',
@@ -29,11 +29,11 @@ def schedule(now):
     """Regular weekday hours only. No exchange-open assertion."""
     opening = now.replace(hour=9, minute=15, second=0, microsecond=0)
     closing = opening.replace(hour=15, minute=30)
-    inside = now.weekday() < 5 and opening <= now < closing
+    inside = regular_day(now.date()) and opening <= now < closing
     if not inside:
         if now >= closing:
             opening += timedelta(days=1)
-        while opening.weekday() >= 5:
+        while not regular_day(opening.date()):
             opening += timedelta(days=1)
     return {'inside': inside, 'until': int((closing if inside else opening).timestamp())}
 

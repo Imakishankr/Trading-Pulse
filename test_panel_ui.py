@@ -17,7 +17,7 @@ html=html.replace('<script src="/scanner.js"></script>', '<script>'+read('scanne
 fixture="""<script>
 const orig=window.fetch
 const row={name:'Index',price:103,previous:100,pct:3,stamp:10000,points:[[9500,101],[9600,99],[10000,103]]}
-window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({context:{score:60,label:'Positive',count:20,sectors:[{name:'IT',change:3,spread:1}]},indices:[row,{...row,name:'Bank'},{...row,name:'Sensex'}],sectors:Array(6).fill(row),now:10000,finished:10000,schedule:{inside:true,until:12000},version:'test',sources:28,loaded:28,failures:0,advancing:1,declining:0,unchanged:0,total:20,symbols:['TCS'],gainers:[{...row,name:'TCS'}],losers:[],uptime:50})}:orig(p)
+window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({quality:{status:'Outside regular session',rows:['NSE:TCS','BSE:TCS'].map(instrument=>({instrument,day:'2026-12-24',slots:2,full:false,median:14,p95:900,stale:1,errors:0,failures:0,missing:3,expected:375,minuteBars:1819,actions:4,raw:244,adjusted:244,last:'stale',sampled:10000}))},context:{score:60,label:'Positive',count:20,sectors:[{name:'IT',change:3,spread:1}]},indices:[row,{...row,name:'Bank'},{...row,name:'Sensex'}],sectors:Array(6).fill(row),now:10000,finished:10000,schedule:{inside:true,until:12000},version:'test',sources:28,loaded:28,failures:0,advancing:1,declining:0,unchanged:0,total:20,symbols:['TCS'],gainers:[{...row,name:'TCS'}],losers:[],uptime:50})}:orig(p)
 </script>"""
 html=html.replace('<script src="/dashboard.js"></script>',fixture+'<script>'+read('dashboard.js')+'</script>')
 html+="""<script>
@@ -83,6 +83,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.goto(file.as_uri())
         page.wait_for_timeout(800)
         assert page.title()=='PASS panel' and not errors,(width,page.title(),errors)
+        page.evaluate("location.hash='system'")
+        page.wait_for_selector('#exchangeProbes article',timeout=4000)
+        assert 'BSE:TCS' in page.inner_text('#exchangeProbes') and '14s / 900s' in page.inner_text('#exchangeProbes')
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        page.evaluate("location.hash='overview'")
         page.evaluate("""async()=>{
          const orig=window.fetch
          const seen=[]

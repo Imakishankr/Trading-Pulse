@@ -19,6 +19,7 @@ jobs:
           python test_research.py
           python test_portal.py
           python test_market.py
+          python test_feed_health.py
           python test_indicators.py
           python test_mobile.py
           python test_server.py

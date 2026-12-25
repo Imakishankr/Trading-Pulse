@@ -2,13 +2,15 @@
 
 Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
 
-**[v1.3.1 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.3.1)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Day 10](docs/journal/day-10.md) · [Release history](CHANGELOG.md)
+**[v1.4.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.4.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Day 10](docs/journal/day-10.md) · [Day 11](docs/journal/day-11.md) · [Release history](CHANGELOG.md)
 
 **[Illustrated user guide (PDF, 6 pages)](docs/Trading-Pulse-User-Guide.pdf)** - Follow a simulated RELIANCE trade from the scanner and watchlist through entry, stop-loss, exit and journal review in v1.3.1. The portal links are specific to the local network.
 
 **[Development to-do list · Days 11–20](TODO.md)** — Start with Day 11 market data quality, then follow the implementation and testing checklist for each milestone.
 
 ## Project status
+
+**Day 11 · v1.4.0** — Open **System health → Market data quality** to compare TCS quote freshness, missing minutes, failed requests and historical coverage for NSE and BSE. The recorder is read-only. Kite monitoring is opt-in and requires a licensed session. See the [initial coverage report and operating notes](docs/journal/day-11.md).
 
 **Day 3 deployed · v0.6.0** — The NIFTY 50 scanner and paper review are available on PC and trusted Wi-Fi devices. The owner manages [users and permissions](#users-and-permissions). See the [Day 3 checklist](docs/journal/day-03.md#deployment-checklist) for verification and remaining device checks.
 
@@ -82,13 +84,13 @@ Create an Ubuntu Server 24.04 LTS x86-64 guest in Workstation with OpenSSH enabl
 
 From PowerShell in the project directory, substitute the Ubuntu username and VM address.
 
-    scp pulse-1.3.1.tar.gz user@VM_IP:
+    scp pulse-1.4.0.tar.gz user@VM_IP:
     ssh user@VM_IP
 
 Inside Ubuntu run
 
     mkdir -p ~/pulse
-    tar -xzf ~/pulse-1.3.1.tar.gz -C ~/pulse
+    tar -xzf ~/pulse-1.4.0.tar.gz -C ~/pulse
     cd ~/pulse
     sudo bash install.sh
     sudo systemctl status pulse
@@ -152,7 +154,7 @@ Use Git and Python 3.12. Create a virtual environment and install requirements.t
 
 For a local dashboard run python app.py --snapshot followed by python server.py. Open http://127.0.0.1:8770. Run python test_ui.py for the offline strategy lab tests. For Chromium interaction tests follow [browser test setup](docs/dashboard.md#verification).
 
-Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.3.1.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
+Run python release.py from a clean checkout. It packages HEAD in dist with a SHA-256 checksum. Verify on Ubuntu with sha256sum -c pulse-1.4.0.tar.gz.sha256 in the download directory before extraction. Read CHANGELOG.md for the branching and release process.
 
 For code-only upgrades extract the new package in a fresh directory, stop strategies, reconcile broker positions and disarm the server. Run sudo bash upgrade.sh. It checks the service state and copies replaced code to a backup under /opt. If recovery is needed, stop the service, restore those files, verify state and restart. Keep credentials and state outside the repository and backups of source code.
 

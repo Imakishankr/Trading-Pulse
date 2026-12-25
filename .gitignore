@@ -30,3 +30,5 @@ check.html
 *.local.json
 
 research.sqlite3*
+
+feed-health.sqlite3*

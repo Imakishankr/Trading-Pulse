@@ -1,6 +1,6 @@
 # Trading Pulse to-do list | Days 11–20
 
-**Next up — Day 11.** Measure the current feed before changing providers. Start with a read-only quote recorder and a replayable test fixture. The licensed feed depends on data access for both exchanges. Work on fixtures and failure handling can begin without credentials.
+**Day 11 in progress.** [Recorder and coverage report](docs/journal/day-11.md) available. Next, collect a complete public session, confirm licensed feed access and extend intraday coverage. Use the remaining checks below.
 
 [README](README.md) · [Completed work](docs/journal/README.md) · [Day 10 evidence](docs/journal/day-10.md) · [User guide](docs/Trading-Pulse-User-Guide.pdf)
 
@@ -18,7 +18,7 @@ Days are work milestones. Data collection may span many trading sessions. Check 
 
 | Day | Focus | Target / 10 | Status |
 | --- | --- | ---: | --- |
-| [11](#day-11) | Market data | 7.0 | Next |
+| [11](#day-11) | Market data | 7.0 | In progress |
 | [12](#day-12) | Scanner and stock research | 7.5 | Planned |
 | [13](#day-13) | Interactive charting | 8.0 | Planned |
 | [14](#day-14) | Portfolio and risk | 8.3 | Planned |
@@ -36,7 +36,7 @@ Days are work milestones. Data collection may span many trading sessions. Check 
 - [ ] Measure NSE and BSE separately over a full session. Record quote age at the median and 95th percentile, missing minutes, stale rejections and disconnects. Include the current public feed as a baseline.
 - [ ] Confirm provider coverage, licensing, historical retention and depth availability. Connect a read-only WebSocket feed where entitled. Keep credentials outside Git and label every fallback.
 - [ ] Store timestamped intraday history with instrument IDs, exchange calendars and corporate action records. Preserve raw and adjusted series separately. Publish a coverage report against the 12-month goal.
-- [ ] Replay dropped, duplicate, late, reordered and wrong-exchange ticks. Disconnect and reconnect during a candle. Verify no duplicate bars, no silent switch to delayed data and no eligible stale signals.
+- [x] Replay dropped, duplicate, late, reordered and wrong-exchange ticks. Disconnect and reconnect during a candle. Verify no duplicate bars, no silent switch to delayed data and no eligible stale signals.
 
 ## Day 12
 

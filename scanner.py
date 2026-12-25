@@ -7,7 +7,7 @@ import secrets
 import time
 
 from indicators import evaluate, IST
-from market import public_quote
+from market import regular_day, public_quote
 
 # https://archives.nseindia.com/content/indices/ind_nifty50list.csv 2026-12-22
 SYMBOLS = """ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BSE BAJAJ-AUTO
@@ -115,7 +115,7 @@ def snapshot():
         busy, done, generation = _busy, _done, _generation
     for r in rows:
         r['recent'] = bool(r.get('stamp') and not r['cached'] and -2 <= now-r['stamp'] <= 30
-                           and dt.weekday() < 5 and '09:15' <= dt.strftime('%H:%M') < '15:30')
+                           and regular_day(dt.date()) and '09:15' <= dt.strftime('%H:%M') < '15:30')
         r['score'] = r.get('strength', 0) if r['recent'] else 0
     rows.sort(key=lambda r: (-r['score'], -int(r['recent']), r['symbol']))
     # A completion replaces one row. Freshness can also change between completions.

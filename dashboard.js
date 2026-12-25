@@ -84,7 +84,7 @@ function tick(){
  $('localTime').textContent=d.toLocaleString('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).toUpperCase()+' IST'
  if(!data)return
  const left=Math.max(0,data.schedule.until-t)
- $('session').textContent=left?(data.schedule.inside?'Scheduled close in ':'Next weekday open in ')+[Math.floor(left/3600),Math.floor(left%3600/60),left%60].map(pad).join(':'):'Updating schedule…'
+ $('session').textContent=left?(data.schedule.inside?'Scheduled close in ':'Next scheduled open in ')+[Math.floor(left/3600),Math.floor(left%3600/60),left%60].map(pad).join(':'):'Updating schedule…'
 }
 const paint=['var(--mint)','var(--blue)','var(--gold)']
 function path(points,x,y){return points.map(([t,p],i)=>(i?'L':'M')+x(t).toFixed(2)+' '+y(p).toFixed(2)).join(' ')}
@@ -197,6 +197,43 @@ function render(){
  metrics('vitals',[['Service uptime',Math.floor(d.uptime/3600)+'h '+Math.floor(d.uptime%3600/60)+'m'],['Version',d.version],['Sources checked',d.loaded+' / '+d.sources],['Failed sources',String(d.failures),d.failures?'warn':'good']])
  $('feeds').replaceChildren(...[...d.indices,...d.sectors].map(r=>{const row=node('div',r.name);row.append(node('span',status(r),r.failed||!r.stamp||now()-r.stamp>30?'warn':'good'));return row}))
 }
+function qualityPanel(q){
+ if(viewer||!$('exchangeProbes'))return
+ const area=$('exchangeProbes')
+ area.replaceChildren()
+ const stream=q?.stream
+ $('qualitySession').textContent=q?[q.status,q.now?'Updated '+ts(q.now,true)+' IST':'','Public · Yahoo Finance',
+  q.retries?'History retry pending':'',stream?'Kite · '+stream.status+' · '+stream.disconnects+' disconnects · '+stream.dropped+' discarded since restart':''].filter(Boolean).join('  /  '):'Recorder unavailable'
+ for(const r of q?.rows||[]){
+  const card=node('article')
+  const age=x=>x==null?'—':x+'s'
+  const line=(name,value,cls='')=>{
+   const row=node('div',name,'probeLine')
+   row.append(node('strong',value,cls));card.append(row)
+  }
+  card.append(node('strong',r.instrument+' · '+r.day),node('p',r.full?'All polling slots recorded':r.slots?'Partial session':'No live samples'))
+  line('Last sample',r.sampled?r.last+' · '+ts(r.sampled)+' IST':'—',r.last==='fresh'?'good':'muted')
+  line('Polling slots',r.slots+' / 750')
+  line('Fresh samples',String(r.fresh??0))
+  line('Age · median / p95',age(r.median)+' / '+age(r.p95),r.p95>30?'warn':'')
+  line('Stale / errors',r.stale+' / '+r.errors,r.stale||r.errors?'warn':'')
+  line('Outage episodes',r.failures)
+  line('Minutes missing',r.missing+' / '+r.expected,r.missing?'warn':'')
+  const prior=q.prior?.[r.instrument]
+  if(prior){
+   card.append(node('p','Previous session · '+prior.day))
+   line('Polling slots',prior.slots+' / 750')
+   line('Age · median / p95',age(prior.median)+' / '+age(prior.p95))
+   line('Stale / errors / gaps',prior.stale+' / '+prior.errors+' / '+prior.missing)
+  }
+  card.append(node('p','Previous 365 days'))
+  line('Minute bars',r.minuteBars.toLocaleString('en-IN'))
+  line('Daily · raw / adjusted',r.raw+' / '+r.adjusted)
+  line('Corporate actions',r.actions)
+  if(r.streamBars)line('Kite sampled bars · '+r.day,r.streamBars)
+  area.append(card)
+ }
+}
 async function load(){
  if(document.hidden||(!viewer&&$('overview').hidden&&$('system').hidden)||busy||window.rights&&!rights.includes('dashboard'))return
  clearTimeout(timer);busy=true
@@ -206,8 +243,9 @@ async function load(){
   if(!r.ok)throw Error()
   const d=await r.json()
   if(!Array.isArray(d.indices))throw Error()
+  qualityPanel(d.quality)
   offset=d.now-Math.floor(Date.now()/1000);data=d;feedError=false;render()
- }catch{feedError=true;$('feed').textContent='Feed unavailable'}
+ }catch{qualityPanel(null);feedError=true;$('feed').textContent='Feed unavailable'}
  finally{busy=false;connection(viewer?!feedError:connected);timer=setTimeout(load,data?.loading?2000:15000)}
 }
 $('focus').onclick=()=>{multiple=false;benchmarksIfReady()}

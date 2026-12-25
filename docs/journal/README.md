@@ -14,6 +14,7 @@ Each entry records one working day. It explains what changed, why we made those 
 | [Day 8](day-08.md) | 24 December 2026 | Added multi-timeframe momentum, cost-sensitive comparisons and personal drawdown analysis. |
 | [Day 9](day-09.md) | 24 December 2026 | Added scanner discovery, paper risk and concentration views, walk-forward tests and trailing simulations. |
 | [Day 10](day-10.md) | 24 December 2026 | Added a separate NSE research observer and published the first historical evaluation. |
+| [Day 11](day-11.md) | 25 December 2026 | Added market data monitoring. Full-session and licensed feed verification pending. |
 
 ## Planned work
 
@@ -21,7 +22,7 @@ Use the [Days 11–20 checklist](../../TODO.md) to choose the next task. Record 
 
 ## Add the next entry
 
-1. Copy [the entry template](template.md) to day-11.md for the next working day. Continue in sequence.
+1. Copy [the entry template](template.md) to day-12.md for the next working day. Continue in sequence.
 2. Record the date and link the relevant commits, pull requests or issues. Distinguish changes tested locally from changes installed on the VM.
 3. Add a row to the table above and commit the entry with the work it describes.
 4. Keep account identifiers, credentials, network addresses and raw trading records out of the journal.

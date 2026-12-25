@@ -5,6 +5,23 @@ from urllib.request import Request,urlopen
 from indicators import evaluate
 
 IST=timezone(timedelta(hours=5, minutes=30))
+# Regular cash sessions only. Review exchange notices for exceptional sessions.
+HOLIDAYS = frozenset("""
+2026-01-15 2026-01-26 2026-03-03 2026-03-26 2026-03-31 2026-04-03 2026-04-14
+2026-05-01 2026-05-28 2026-06-26 2026-09-14 2026-10-02 2026-10-20 2026-11-10
+2026-11-24 2026-12-25 2027-01-26 2027-03-10 2027-03-22 2027-03-26 2027-04-14
+2027-04-15 2027-04-19 2027-05-17 2027-06-16 2027-10-29
+""".split())
+
+
+def regular_day(day):
+    return day.weekday()<5 and str(day) not in HOLIDAYS
+
+
+def in_session(dt):
+    return regular_day(dt.date()) and '09:15'<=dt.strftime('%H:%M')<'15:30'
+
+
 cache={}
 locks=[threading.Lock() for _ in range(64)]
 def positive(x):

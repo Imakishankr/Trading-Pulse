@@ -1,5 +1,11 @@
 # Pulse release history
 
+## 1.4.0 — 25 December 2026
+
+- Added a read-only TCS baseline recorder and separate NSE and BSE coverage reports under System health.
+- Added scheduled 2026–27 holiday exclusions and an optional, isolated Kite WebSocket monitor. Live entitlement and full-session latency are pending.
+- Stored minute bars, raw and adjusted daily closes, corporate actions and sample history separately. No relay update required.
+
 ## 1.3.1 — 24 December 2026
 
 - Replaced the stock card grid with a sortable scanner list, compact mobile rows and expandable indicator details.

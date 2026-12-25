@@ -1,7 +1,8 @@
 import asyncio,os,math,secrets,copy
+import feed_health
 import owner,portfolio,dashboard,scanner,intelligence,research
 from app import *
-from market import paper_quote
+from market import regular_day, paper_quote
 from indicators import RULES, agreement
 from mcp import ClientSession,StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -28,7 +29,7 @@ def activity(uid,event):
 
 async def check_alerts(clock=lambda:datetime.now(ist)):
     now=clock()
-    if now.weekday()>4 or not '09:15'<=now.strftime('%H:%M')<'15:30':return
+    if not regular_day(now.date()) or not '09:15'<=now.strftime('%H:%M')<'15:30':return
     with guard:
         pending={u:[r for r in rules if not r.get('fired')]
                  for u,rules in state.get('marketAlerts',{}).items()}
@@ -290,7 +291,7 @@ class Web(Handler):
                     scan['research']=observer
                 return self.reply(200,json.dumps(scan,allow_nan=False,separators=(',',':')).encode())
             if self.path=='/overview':
-                return self.reply(200,json.dumps(dashboard.overview(),allow_nan=False).encode())
+                return self.reply(200,json.dumps(dict(dashboard.overview(),quality=feed_health.latest),allow_nan=False).encode())
             if self.path in ('/dashboard.css','/dashboard.js','/scanner.js'):
                 return self.reply(200,(root/self.path[1:]).read_bytes(),'text/css' if self.path.endswith('css') else 'text/javascript')
             if self.path=='/portal.js':return self.reply(200,(root/'portal.js').read_bytes(),'text/javascript')
@@ -444,7 +445,7 @@ async def tick(call,now,slot=None,clock_fn=None):
     expired=str(now.date())!=s['day']
     if phase=='Waiting' and (expired or clock>='15:00'):
         write('Entry window ended',enabled=False,phase='Closed');return
-    if phase=='Waiting' and (now.weekday()>4 or clock<'09:16'):return
+    if phase=='Waiting' and (not regular_day(now.date()) or clock<'09:16'):return
     public=not live and s.get('public',False)
     if slot and expired:
         q={'price':None}
@@ -580,6 +581,7 @@ async def run():
             await asyncio.sleep(6)
 if __name__=='__main__':
     server=ThreadingHTTPServer(('127.0.0.1',8770),Web)
+    threading.Thread(target=feed_health.run,args=(statefile.parent,),daemon=True).start()
     threading.Thread(target=research.run,args=(statefile.parent,),daemon=True).start()
     threading.Thread(target=server.serve_forever,daemon=True).start()
     asyncio.run(run())

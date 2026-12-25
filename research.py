@@ -11,7 +11,7 @@ import math
 import sqlite3
 import time
 
-from market import IST, public_quote
+from market import regular_day, IST, public_quote
 from scanner import SYMBOLS, analyze, minute
 
 VERSION = 'R1'
@@ -196,8 +196,8 @@ def run(folder):
                     now = datetime.now(IST)
                     at = now.replace(minute=now.minute//5*5,second=0,microsecond=0)
                     age = (now-at).total_seconds()
-                    session = at.weekday()<5 and '12:05'<=at.strftime('%H:%M')<='14:30'
-                    if now.weekday()<5 and '11:50'<=now.strftime('%H:%M')<'14:31' and cache.get('day')!=now.date():
+                    session = regular_day(at.date()) and '12:05'<=at.strftime('%H:%M')<='14:30'
+                    if regular_day(now.date()) and '11:50'<=now.strftime('%H:%M')<'14:31' and cache.get('day')!=now.date():
                         def daily(s):
                             return daily_move(fetch(s+'.NS')['bars'],at)
                         with ThreadPoolExecutor(3) as pool:
