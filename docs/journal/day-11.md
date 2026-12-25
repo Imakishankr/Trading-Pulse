@@ -44,3 +44,9 @@ The historical refresh runs outside the session and retries failed requests afte
 Run `python test_feed_health.py` for the offline calendar, missing-minute, sample coverage, malformed exchange, repeated tick, clock skew, ordering and simulated reconnection checks. The panel is exercised at 390, 768, 1024 and 1440 pixels in `test_panel_ui.py`.
 
 Calendar references include the [2026 NSE capital market circular](https://nsearchives.nseindia.com/content/circulars/CMTR71775.pdf), [January amendment](https://nsearchives.nseindia.com/content/circulars/CMTR72260.pdf) and [Zerodha market holiday calendar](https://zerodha.com/marketintel/holiday-calendar/).
+
+## Deployment verification
+
+Commit 57faca6 passed all 16 local regression suites, the isolated sign-in and public-data preflight and [GitHub Actions](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51726836778). Seven staged Ubuntu suites passed. The installer verified the archive, backed up the service and state, and installed v1.4.0. The service was active and enabled, with zero restarts reported. The updated files matched the release. The recorder created its database with owner-only permissions. Desktop and trusted HTTPS routes served sign-in and denied anonymous requests to the private overview, scanner, state and portfolio.
+
+The production check took place on a holiday. No full live session, licensed stream, physical phone or broker order was tested.
