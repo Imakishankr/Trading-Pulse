@@ -9,6 +9,8 @@ Self-hosted NSE and BSE stock research and paper trading for a local PC and trus
 
 **Project policies** · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Community guidelines](CODE_OF_CONDUCT.md)
 
+See the [Day 11 security deployment report](docs/journal/day-11.md#security-update) for the Ubuntu and Windows relay fixes, backup checks and test results.
+
 > **For research and simulation.** Public quotes may be delayed. Historical results do not establish future performance. Keep broker trading disarmed during testing. The code is public, but the portal is intended for a private network. Never forward it directly to the internet.
 
 The six-page guide uses fictional prices. Replace YOUR-HOST with your own trusted relay address. Use the current guide above rather than deployment examples in older archives.

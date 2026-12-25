@@ -50,3 +50,32 @@ Calendar references include the [2026 NSE capital market circular](https://nsear
 Commit 57faca6 passed all 16 local regression suites, the isolated sign-in and public-data preflight and [GitHub Actions](https://github.com/Imakishankr/Trading-Pulse/actions/runs/51726836778). Seven staged Ubuntu suites passed. The installer verified the archive, backed up the service and state, and installed v1.4.0. The service was active and enabled, with zero restarts reported. The updated files matched the release. The recorder created its database with owner-only permissions. Desktop and trusted HTTPS routes served sign-in and denied anonymous requests to the private overview, scanner, state and portfolio.
 
 The production check took place on a holiday. No full live session, licensed stream, physical phone or broker order was tested.
+
+## Security update
+
+On 25 December 2026, the Ubuntu service and Windows HTTPS relay received [commit ad60525](https://github.com/Imakishankr/Trading-Pulse/commit/ad60525). The application still reports v1.4.0. Use the commit to distinguish this deployment from the original release tag.
+
+### What changed
+
+- The application and dashboard map static requests to an explicit list of files.
+- The HTTPS relay and legacy chart relay select response types locally. Only the HTTPS relay was running during deployment.
+- The HTTPS relay forwards a session cookie only when a successful login or logout returns the expected cookie format. It adds `Secure` and preserves `HttpOnly` and `SameSite=Strict`. An unexpected cookie on an otherwise successful login or logout produces HTTP 502.
+
+### Backup and rollout
+
+Before installation, the Ubuntu backup captured the application, service configuration and state. Both SQLite backups passed integrity checks. The archive and database checksums verified successfully. The installer also saved a separate copy of the previous application files and retained the active-trade guard.
+
+The Windows backup included relay source, configuration, the public certificate and a rollback archive. File checksums and the archive integrity test passed. The TLS private key stayed in place and its checksum was unchanged. Backup locations and recovery material remain private.
+
+### Verification results
+
+| Check | Observed result |
+| --- | --- |
+| Windows regression and isolated preflight | All 16 suites passed. Sign-in, public quotes, navigation and sign-out passed with an isolated account. |
+| Staged Ubuntu tests | Portal, mobile, market and account suites all passed. |
+| Installation | The uploaded archive matched its SHA-256 digest. Both updated Ubuntu modules matched the staged files. The service was active and enabled with zero automatic restarts reported. |
+| Desktop and HTTPS access | Both sign-in pages returned HTTP 200. Anonymous overview, state, scanner and portfolio requests returned HTTP 401 on both routes. |
+| Relay restart | HTTPS certificate validation passed. The sampled relay responses included `nosniff` and issued no session cookies. |
+| Chart access | The desktop route served chart HTML and price JavaScript with the expected types. The HTTPS relay required authentication for both. |
+
+Production checks ran from Windows without signing in. No orders were placed or cancelled. A physical phone login and a full restore from backup remain untested.
