@@ -293,7 +293,8 @@ class Web(Handler):
             if self.path=='/overview':
                 return self.reply(200,json.dumps(dict(dashboard.overview(),quality=feed_health.latest),allow_nan=False).encode())
             if self.path in ('/dashboard.css','/dashboard.js','/scanner.js'):
-                return self.reply(200,(root/self.path[1:]).read_bytes(),'text/css' if self.path.endswith('css') else 'text/javascript')
+                files={'/dashboard.css':'dashboard.css','/dashboard.js':'dashboard.js','/scanner.js':'scanner.js'}
+                return self.reply(200,(root/files[self.path]).read_bytes(),'text/css' if self.path.endswith('css') else 'text/javascript')
             if self.path=='/portal.js':return self.reply(200,(root/'portal.js').read_bytes(),'text/javascript')
             if self.path.startswith('/replay/'):
                 if not re.fullmatch(r'/replay/[A-Z0-9&-]{1,20}[.](NS|BO)',self.path):return self.reply(400)

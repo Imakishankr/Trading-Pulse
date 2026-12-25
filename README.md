@@ -1,12 +1,19 @@
 # Trading Pulse
 
-Trading Pulse is a multi-user NSE and BSE dashboard for a local PC and trusted Wi-Fi devices. One Ubuntu service provides shared watchlists and independent paper portfolios with up to ten active trades per user.
+[![Pulse checks](https://github.com/Imakishankr/Trading-Pulse/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Imakishankr/Trading-Pulse/actions/workflows/check.yml)
+[![Latest release](https://img.shields.io/github/v/release/Imakishankr/Trading-Pulse)](https://github.com/Imakishankr/Trading-Pulse/releases/latest)
 
-**[v1.4.0 release](https://github.com/Imakishankr/Trading-Pulse/releases/tag/v1.4.0)** · [Project journal](docs/journal/README.md) · [Day 1](docs/journal/day-01.md) · [Day 2](docs/journal/day-02.md) · [Day 3](docs/journal/day-03.md) · [Day 4](docs/journal/day-04.md) · [Day 5](docs/journal/day-05.md) · [Day 6](docs/journal/day-06.md) · [Day 7](docs/journal/day-07.md) · [Day 8](docs/journal/day-08.md) · [Day 9](docs/journal/day-09.md) · [Day 10](docs/journal/day-10.md) · [Day 11](docs/journal/day-11.md) · [Release history](CHANGELOG.md)
+Self-hosted NSE and BSE stock research and paper trading for a local PC and trusted Wi-Fi devices. Scan stocks, compare strategies and review simulated trades in separate user portfolios.
 
-**[Illustrated user guide (PDF, 6 pages)](docs/Trading-Pulse-User-Guide.pdf)** - Follow a simulated RELIANCE trade from the scanner and watchlist through entry, stop-loss, exit and journal review in v1.3.1. The portal links are specific to the local network.
+**Start here** · [Illustrated guide](docs/Trading-Pulse-User-Guide.pdf) · [Releases](https://github.com/Imakishankr/Trading-Pulse/releases) · [Changelog](CHANGELOG.md) · [Roadmap](TODO.md) · [Project journal](docs/journal/README.md)
 
-**[Development to-do list · Days 11–20](TODO.md)** — Start with Day 11 market data quality, then follow the implementation and testing checklist for each milestone.
+**Project policies** · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Community guidelines](CODE_OF_CONDUCT.md)
+
+> **For research and simulation.** Public quotes may be delayed. Historical results do not establish future performance. Keep broker trading disarmed during testing. The code is public, but the portal is intended for a private network. Never forward it directly to the internet.
+
+The six-page guide uses fictional prices. Replace YOUR-HOST with your own trusted relay address. Use the current guide above rather than deployment examples in older archives.
+
+**Copyright** — All rights reserved by the respective copyright holders. No open-source license is granted. See the [GitHub licensing guide](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository).
 
 ## Project status
 

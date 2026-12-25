@@ -7,7 +7,7 @@ Verified on 21 December 2026 against [v0.3.0](https://github.com/Imakishankr/Tra
 | Guest | Ubuntu Server 24.04 LTS on VMware Workstation, NAT |
 | Service | [pulse.service](../pulse.service), active and enabled at boot, account pulse, Asia/Kolkata |
 | Private desk | VM loopback TCP 8770 forwarded by SSH to Windows loopback TCP 8771 |
-| Authentication | One owner named superadmin. No public registration. Sessions expire after eight hours or a service restart. |
+| Authentication | One locally configured owner. No public registration. Sessions expire after eight hours or a service restart. |
 | Mobile relay | Windows Ethernet, TCP 8780, public charts only, trusted DHCP /24, firewall profiles Private and Public |
 | Trading | Public paper mode by default. Keep live arming blank during recovery. |
 

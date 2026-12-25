@@ -32,3 +32,15 @@ check.html
 research.sqlite3*
 
 feed-health.sqlite3*
+
+# Local guides, proof renders and private exports
+/output/
+/tmp/
+*.p12
+*.pfx
+*.jks
+*.kdbx
+*.ovpn
+*.csv
+*.bak
+*.db-*

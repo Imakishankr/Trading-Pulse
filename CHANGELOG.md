@@ -1,5 +1,10 @@
 # Pulse release history
 
+## Unreleased
+
+- Restricted static asset selection and relay response headers. Only expected session cookies from successful login or logout pass through the HTTPS relay.
+- Replaced private deployment details in the current user guide and documentation. Pinned CI actions and added repository policies.
+
 ## 1.4.0 — 25 December 2026
 
 - Added a read-only TCS baseline recorder and separate NSE and BSE coverage reports under System health.

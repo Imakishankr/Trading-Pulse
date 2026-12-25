@@ -10,6 +10,19 @@ GET=set('/ /users /state /overview /portfolio /scanner /scanner.js /dashboard.js
 POST=set('/alerts /login /logout /strategy /watchlist /users'.split())
 
 
+def session_header(path, status, value):
+    # Only accept Pulse's exact login and logout contract.
+    if status!=204 or path not in ('/login','/logout'):
+        return None
+    attrs='; Path=/; HttpOnly; SameSite=Strict; Max-Age='
+    if path=='/logout':
+        return 'pulse_session='+attrs+'0; Secure' if value=='pulse_session='+attrs+'0' else None
+    token=value.partition(';')[0].removeprefix('pulse_session=')
+    if re.fullmatch(r'[a-zA-Z0-9_-]{43}',token) and value=='pulse_session='+token+attrs+'28800':
+        return 'pulse_session='+token+attrs+'28800; Secure'
+    return None
+
+
 class Portal(BaseHTTPRequestHandler):
     def do_GET(self):
         srv=self.server
@@ -40,13 +53,20 @@ class Portal(BaseHTTPRequestHandler):
             res=c.getresponse()
             data=res.read(12000001)
             if len(data)>12000000:return self.send_error(502)
+            cookie=session_header(self.path,res.status,res.getheader('Set-Cookie') or '')
+            if self.path in ('/login','/logout') and res.status==204 and not cookie:
+                return self.send_error(502)
             self.send_response(res.status)
             self.send_header('Vary','Accept-Encoding')
             if res.getheader('Content-Encoding')=='gzip':
                 self.send_header('Content-Encoding','gzip')
-            self.send_header('Content-Type',res.getheader('Content-Type','application/json'))
-            if res.getheader('Set-Cookie'):
-                self.send_header('Set-Cookie',res.getheader('Set-Cookie')+'; Secure')
+            mime='application/json'
+            if res.status==200:
+                if self.path in ('/','/charts'):mime='text/html'
+                elif self.path.endswith('.css'):mime='text/css'
+                elif self.path.endswith('.js'):mime='text/javascript'
+            self.send_header('Content-Type',mime+'; charset=utf-8')
+            if cookie:self.send_header('Set-Cookie',cookie)
             self.send_header('Cache-Control','no-store')
             self.send_header('X-Frame-Options','DENY')
             self.send_header('X-Content-Type-Options','nosniff')

@@ -123,7 +123,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path in ['/','/snapshot.js','/prices.js']:
-            body=(root/('index.html' if self.path=='/' else self.path[1:])).read_bytes()
+            files={'/':'index.html','/snapshot.js':'snapshot.js','/prices.js':'prices.js'}
+            body=(root/files[self.path]).read_bytes()
             if self.path=='/prices.js':
                 body+=b'\n'+(root/'panel.js').read_bytes()
             mime='text/html' if self.path=='/' else 'text/javascript'

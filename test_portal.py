@@ -26,6 +26,13 @@ with tempfile.TemporaryDirectory() as d, s.ThreadingHTTPServer(('127.0.0.1',0),s
         c.close()
         return b
     import wifi
+    attrs='; Path=/; HttpOnly; SameSite=Strict; Max-Age='
+    valid='pulse_session='+'a'*43+attrs+'28800'
+    assert wifi.session_header('/login',204,valid)==valid+'; Secure'
+    assert not wifi.session_header('/login',204,valid+'; Domain=example.org')
+    assert not wifi.session_header('/overview',200,valid)
+    assert not wifi.session_header('/login',204,'')
+    assert wifi.session_header('/logout',204,'pulse_session='+attrs+'0').endswith('0; Secure')
     with s.ThreadingHTTPServer(('127.0.0.1',0),wifi.Portal) as relay:
         relay.allowed=wifi.IPv4Network('127.0.0.0/8')
         relay.host='localhost:8780'

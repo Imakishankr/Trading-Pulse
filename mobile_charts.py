@@ -42,7 +42,8 @@ class Charts(BaseHTTPRequestHandler):
                 body,kind=compatibility(path)
             elif result.status==200:
                 body=result.read(3000001)
-                kind=result.getheader('Content-Type')
+                kind=('text/html' if path in ('/view','/charts') else 'text/css' if path.endswith('.css')
+                      else 'text/javascript' if path.endswith('.js') else 'application/json')+'; charset=utf-8'
                 if path=='/charts' and b'backHome' not in body:
                     body=Path(__file__).with_name('index.html').read_bytes()
             else:return self.send_error(502)
