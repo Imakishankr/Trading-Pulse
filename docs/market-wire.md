@@ -53,3 +53,9 @@ Run `python test_news.py`, `python test_tracker.py` and `python test_panel_ui.py
 Build `0e55827` passed 18 local suites, an isolated portal preflight and ten staged Ubuntu suites. The upgrade verified the application archive, three SQLite backups and installed runtime files. An isolated process using the installed module fetched dated items from all four feeds and exercised the event rules. The service was active and enabled. Desktop and HTTPS access checks confirmed anonymous requests to private endpoints were denied.
 
 This check took place outside regular trading hours. It verified connectivity and simulation behavior. It cannot establish feed completeness, market impact or improved trading results.
+
+### Sentiment update
+
+Build `3beb1bb` passed 18 local suites, an isolated sign-in and quote preflight, and ten staged Ubuntu suites. The deployment verified checksums for the application and state archive and all three database backups. The installed runtime files matched the release. The ledger passed integrity and access checks, and both portal routes required authentication for private endpoints.
+
+An isolated check of the installed code retrieved all four feeds and confirmed the weekday in the holiday notice. The weekend sample had no qualifying stock-specific coverage. Directional classifications, stale feeds, conflicting reports, cached lookups, signal suppression and restart persistence were tested using synthetic fixtures. Predictive performance still requires forward observations.
