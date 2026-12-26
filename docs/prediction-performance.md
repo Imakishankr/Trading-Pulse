@@ -35,3 +35,9 @@ The fixed cost assumption is illustrative and independent of the separate resear
 ## Reproducible checks
 
 Run `python test_tracker.py` for deterministic synthetic cases including duplicate observations, both directions, price gaps, ambiguous candles, late signals, missing bars, timed exits, restart recovery and costs. Run `python test_scanner.py` for the signal rules and `python test_panel_ui.py` for browser checks with the project test dependencies.
+
+## Deployment verification
+
+Commit `9fff77c` passed 17 local suites, an isolated login and quotes preflight, and eight staged Ubuntu suites. The guarded installation verified the application and state archive, both pre-existing SQLite backups and the deployed runtime files. The new ledger passed ownership, private access, schema and SQLite integrity checks. A separate process tested the installed tracker using a temporary database. The service was active and enabled. Both production routes served sign-in and blocked anonymous access to the scanner and account endpoints.
+
+The deployment was outside the regular trading session. Synthetic tests verify accounting behavior, not signal quality. Actual coverage, hit rates and profitability require forward observations during market hours.
