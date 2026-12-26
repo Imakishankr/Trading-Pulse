@@ -58,6 +58,12 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <div id=scanner hidden>
 <section class=card>
 <div class=flex><h2>NIFTY 50 · NSE</h2><span id=scanStatus class=muted>Loading…</span></div>
+<div id=moverBox>
+<div class=flex><strong>Fast movers · Paper only</strong><span class=muted id=moverCount></span></div>
+<div class=scanTools id=moverTools><button type=button data-mode="Fast movers">Fastest first</button><button type=button data-mode="BUY">Buy setups</button><button type=button data-mode="SELL">Sell setups</button><button type=button data-mode="All stocks">All stocks</button></div>
+<div id=moverLeaders></div>
+<small>3-minute move in ATR units · Select a symbol for the reason and reference levels. SELL is a bearish scenario. No orders are placed.</small>
+</div>
 
 <div class=scanTools><input type=search id=scanSearch placeholder="Find a symbol" aria-label="Find a symbol">
 <select id=scanFilter aria-label="Filter scanner"><option>All stocks</option><option>Bullish</option><option>Bearish</option><option>Breakout</option><option>Breakdown</option><option>Volume ≥ 2×</option><option>Ranked</option><option>Shortlist</option><option>High agreement</option><option>Delayed / unavailable</option></select>
@@ -67,6 +73,8 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <button type=button class="compact subtle" id=expandScan>Show all details</button>
 <span id=scanCount class=muted></span></div>
 <details><summary>How to read the scan</summary>
+<p>Fast movers can start at 09:36 IST. A paper setup needs a 3-minute move of at least 1.5 times the 1-minute ATR(14), a close outside the prior 20-minute range, 2× volume and EMA / VWAP confirmation. The slower trend must agree once available. A fresh quote must hold the break within 0.5 ATR of the close. Levels expire after 30 seconds or at the minute change.</p>
+<p>Entry uses the completed close. The stop is at least 1 ATR away and at least 0.25 ATR beyond the broken level. Setups needing more than 2 ATR are skipped. The target is twice the reference risk before costs. These are estimates, without tick adjustment, slippage or fill guarantees.</p>
 <p>Breadth needs 20 ready stocks and 60% agreement. Shortlist requires 6+ bullish votes. Day % uses the previous close. Relative volume compares the last completed minute with the prior 20 minutes. High agreement requires 7 or 8 votes and at least 1.5× volume. Delayed quotes show historical values only. Expand a stock for exact readings and candle start times. The sort applies within recent and delayed groups.</p>
 <p>EMA 9/21, RSI 14, MACD histogram and VWAP each vote up, down or neutral. Each timeframe needs a net two votes in the same direction, with at least 34 consecutive candles. The score counts supporting votes out of eight. It is not a probability.</p>
 <p>Breakouts and breakdowns compare the last completed minute close with the previous 20 highs and lows. Volume compares with the same 20-minute average. Times are IST. Paper review opens the separate 1m Trend + RSI strategy. No orders are sent.</p></details>

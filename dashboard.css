@@ -143,3 +143,10 @@ a,b,.good,.up{color:var(--mint)}a{text-decoration:none}.bad,.down{color:var(--re
 #exchangeProbes .probeLine{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
 #exchangeProbes .probeLine strong{text-align:right}
 #qualityPanel summary{cursor:pointer;color:var(--blue);padding:10px 0}
+#moverBox{background:var(--soft);border:1px solid var(--line);padding:14px;border-radius:12px;display:grid;gap:10px;margin:12px 0;min-width:0}
+#moverBox small{color:var(--dim);line-height:1.5}
+#moverTools button{font-size:13px;padding:8px 12px}
+#moverLeaders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:8px;font-variant-numeric:tabular-nums}
+#moverLeaders button{display:grid;gap:5px;text-align:left;white-space:normal;min-width:0;height:auto;padding:12px;border:1px solid var(--line);font-weight:500}
+#moverLeaders>span{font-size:13px}
+@media(max-width:600px){#moverTools{display:grid;grid-template-columns:1fr 1fr}#moverBox .flex{flex-wrap:wrap}#moverTools button{padding:8px 4px}}

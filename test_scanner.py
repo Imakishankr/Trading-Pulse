@@ -43,6 +43,45 @@ def fake(symbol):
     return dict(quote(),cached=symbol=='C.NS')
 
 
+def fast_quote(sign=1):
+    bars = []
+    for i in range(21):
+        p = 100 + sign*i*.1
+        bars.append([(start+timedelta(minutes=i)).strftime('%H:%M'),
+                     p-sign*.05, p+.06, p-.06, p, 200 if i==20 else 100])
+    return dict(minutes=bars, stamp=int(start.timestamp())+21*60, price=p)
+
+
+for sign in (1,-1):
+    fast = fast_quote(sign)
+    result = s.analyze(fast)
+    m = result['mover']
+    assert not result['ready'] and m['side']==('BUY' if sign==1 else 'SELL'), m
+    assert sign*(m['entry']-m['stop'])>0 and abs(m['target']-m['entry']-2*sign*m['risk'])<1e-6
+    assert s.analyze(dict(fast,price=100))['mover']['side']=='WAIT'
+    fast['minutes'].append(['09:36',20,22,18,19,300000])
+    assert s.analyze(fast)['mover']==m
+    fast['minutes'][20][5]=199
+    assert 'Volume' in s.analyze(fast)['mover']['reason']
+    fast['minutes'].pop(9)
+    assert s.analyze(fast)['mover']['side']=='WAIT'
+
+fast = fast_quote()
+fast['stamp']+=55
+fresh = s.analyze(fast)
+with patch.object(s,'_rows',{'ABC':dict(fresh,symbol='ABC')}), patch.object(s,'_busy',True), \
+     patch.object(s.time,'time',return_value=fast['stamp']) as clock:
+    first=s.snapshot()
+    assert first['rows'][0]['mover']['side']=='BUY'
+    clock.return_value+=5
+    later=s.snapshot()
+    assert later['version']!=first['version'] and later['rows'][0]['recent']
+    assert 'entry' not in later['rows'][0]['mover']
+    clock.return_value-=5
+    s._rows['ABC']['cached']=True
+    assert s.snapshot()['rows'][0]['mover']['side']=='WAIT'
+
+
 with patch.object(s,'SYMBOLS',['A','B','C']),patch.object(s,'public_quote',fake),patch.object(s.time,'time',return_value=now) as clock:
     s.batch()
     snap=s.snapshot()

@@ -24,6 +24,49 @@ def minute(label):
     return h * 60 + m
 
 
+def momentum(row, bars, end, one):
+    """Paper scenarios only. Compare completed closes, then veto on quote drift."""
+    wait = dict(side='WAIT', reason='Need 21 consecutive closed minutes')
+    window = [bars.get(i) for i in range(end-21, end)]
+    if not all(window):
+        return wait
+    if any(not all(math.isfinite(x) and x > 0 for x in b[1:6])
+           or not b[3] <= min(b[1], b[4]) <= max(b[1], b[4]) <= b[2]
+           for b in window):
+        return dict(wait, reason='Missing volume or invalid candle')
+    price, close = row['price'], row['close']
+    atr = one.get('atr')
+    if not atr or not math.isfinite(atr) or atr <= 0 or not math.isfinite(price) or price <= 0:
+        return dict(wait, reason='Price or volatility unavailable')
+    move = close - window[-4][4]
+    speed = abs(move) / atr
+    wait.update(move=round(100*move/window[-4][4], 3), speed=round(speed, 3), atr=atr)
+    sign = 1 if move > 0 else -1
+    level = row['ceiling'] if sign > 0 else row['floor']
+    if speed < 1.5:
+        return dict(wait, reason='3-minute move below 1.5 ATR')
+    if sign*(close-level) <= 0:
+        return dict(wait, reason='No close beyond the 20-minute range')
+    if row['ratio'] < 2:
+        return dict(wait, reason='Volume below 2× the prior average')
+    if any(one['votes'].get(k) != sign for k in ('ema', 'vwap')):
+        return dict(wait, reason='EMA and VWAP do not confirm')
+    if row['ready'] and row['direction'] != sign:
+        return dict(wait, reason='Longer scan does not confirm')
+    if sign*(price-level) <= 0 or abs(price-close) > atr*.5:
+        return dict(wait, reason='Quote reversed or moved too far')
+    # Stop beyond the broken level, with at least one ATR of room.
+    risk = max(atr, sign*(close-level) + .25*atr)
+    stop = round(close-sign*risk, 2)
+    entry = round(close, 2)
+    target = round(entry+2*(entry-stop), 2)
+    if risk > 2*atr or min(entry, stop, target) <= 0 or entry == stop:
+        return dict(wait, reason='Excessive extension or invalid risk levels')
+    return dict(wait, side='BUY' if sign > 0 else 'SELL',
+                reason=row['event']+' · 2× volume or more · EMA and VWAP agree',
+                entry=entry, stop=stop, target=target, risk=round(abs(entry-stop), 2))
+
+
 def analyze(q):
     dt = datetime.fromtimestamp(q['stamp'], IST)
     end = min(930, dt.hour * 60 + dt.minute)
@@ -70,6 +113,7 @@ def analyze(q):
                        for r in (one, five)])
     if not all(math.isfinite(x) and x >= 0 for x in [b[5] for b in ordered]):
         raise ValueError('Invalid volume')
+    row['mover'] = momentum(row, bars, end, one)
     return row
 
 
@@ -117,8 +161,10 @@ def snapshot():
         r['recent'] = bool(r.get('stamp') and not r['cached'] and -2 <= now-r['stamp'] <= 30
                            and regular_day(dt.date()) and '09:15' <= dt.strftime('%H:%M') < '15:30')
         r['score'] = r.get('strength', 0) if r['recent'] else 0
+        if not r['recent'] or now//60 != r['stamp']//60:
+            r['mover'] = dict(side='WAIT', reason='Need a fresh quote in the current minute')
     rows.sort(key=lambda r: (-r['score'], -int(r['recent']), r['symbol']))
     # A completion replaces one row. Freshness can also change between completions.
     fresh=','.join(r['symbol'] for r in rows if r['recent'])
-    version=f'{generation}-{done}-{fresh}'
+    version=f'{generation}-{done}-{now//60}-{fresh}'
     return dict(now=now, done=done, busy=busy, total=len(SYMBOLS), rows=rows,version=version)

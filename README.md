@@ -1,5 +1,7 @@
 # Trading Pulse
 
+[Fast movers guide](docs/fast-movers.md) · Screen NIFTY 50 moves, inspect BUY, SELL or WAIT reasons, and review paper entry, stop and target levels.
+
 [![Pulse checks](https://github.com/Imakishankr/Trading-Pulse/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Imakishankr/Trading-Pulse/actions/workflows/check.yml)
 [![Latest release](https://img.shields.io/github/v/release/Imakishankr/Trading-Pulse)](https://github.com/Imakishankr/Trading-Pulse/releases/latest)
 

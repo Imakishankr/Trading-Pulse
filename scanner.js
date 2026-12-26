@@ -36,6 +36,39 @@
  const columns=[['Stock','symbol'],['Price','price'],['Day %','change'],['Trend · votes','score'],['1m / 5m'],['Rel. volume','ratio'],['Range'],['Quote IST','stamp'],['Actions']]
  let ascending=false,expanded=false
  const finite=Number.isFinite
+ for(const label of ['Fast movers','BUY','SELL','WAIT'])el('scanFilter').add(new Option(label))
+ el('scanSort').add(new Option('3m speed · ATR','speed'))
+ const mover=r=>r.recent&&r.mover?r.mover:{side:'WAIT',reason:'Fresh data unavailable'}
+ const moveText=m=>finite(m.speed)?(m.move>0?'+':'')+m.move.toFixed(2)+'% · '+m.speed.toFixed(2)+' ATR':''
+ function movers(){
+  const ranked=rows.filter(r=>finite(mover(r).speed)).sort((a,b)=>b.mover.speed-a.mover.speed)
+  const picks=ranked.filter(r=>r.mover.side!=='WAIT')
+  el('moverCount').textContent=ranked.length+' measured · '+picks.length+' setups'
+  const box=el('moverLeaders')
+  box.replaceChildren()
+  for(const r of picks.slice(0,3)){
+   const m=r.mover,btn=node('button','','subtle')
+   btn.append(node('strong',r.symbol+' · '+m.side,m.side==='BUY'?'up':'down'),
+    node('span',moveText(m)),node('small','Entry '+cash(m.entry)+' · Stop '+cash(m.stop)+' · Target '+cash(m.target)))
+   btn.onclick=()=>{
+    el('scanSearch').value=r.symbol
+    el('scanFilter').value='All stocks'
+    expanded?opened.delete(r.symbol):opened.add(r.symbol)
+    draw()
+    el('scanInfo-'+r.symbol)?.closest('tr')?.previousElementSibling?.scrollIntoView({block:'center'})
+   }
+   box.append(btn)
+  }
+  if(!picks.length)box.append(node('span',ranked.length?'WAIT · No move passed all checks.':'WAIT · Need fresh quotes and 21 consecutive closed minutes.','muted'))
+ }
+ for(const btn of el('moverTools').children)btn.onclick=()=>{
+  el('scanFilter').value=btn.dataset.mode
+  el('scanSearch').value=''
+  el('scanFresh').checked=false
+  el('scanSort').value=btn.dataset.mode==='All stocks'?'score':'speed'
+  ascending=false
+  draw()
+ }
  const cash=x=>finite(x)?money(x):'—'
  const shade=x=>x>0?'up':x<0?'down':'muted'
  const fastTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})
@@ -47,6 +80,10 @@
  }
  function detailFor(r){
   const section=node('div','','scanDetail')
+  const m=mover(r)
+  section.append(node('strong','Paper · '+m.side+' · '+m.reason))
+  if(finite(m.speed))section.append(node('span','3m '+moveText(m)+' · ATR(14) '+cash(m.atr)))
+  if(m.side!=='WAIT')section.append(node('span','Entry '+cash(m.entry)+' · Stop loss '+cash(m.stop)+' · Target '+cash(m.target)+' · Risk/share '+cash(m.risk)))
   const market=node('div','','scanFacts')
   const facts=[['Previous close',cash(r.previous)],['Day low / high',cash(r.low)+' / '+cash(r.high)],
    ['Day volume',finite(r.volume)?r.volume.toLocaleString('en-IN'):'—'],['1m close',cash(r.close)],
@@ -95,7 +132,8 @@
    if(opened.has(r.symbol))opened.delete(r.symbol);else opened.add(r.symbol)
    show(detail.hidden)
   }
-  cell(toggle)
+  const stock=cell(toggle),m=mover(r)
+  stock.append(node('small',m.side+(finite(m.speed)?' · '+m.speed.toFixed(2)+' ATR':''),m.side==='WAIT'?'muted':m.side==='BUY'?'up':'down'))
   cell(cash(r.price),'numeric')
   cell(finite(r.change)?(r.change>0?'+':'')+r.change.toFixed(2)+'%':'—','numeric '+shade(r.change))
   const status=!r.stamp?'Unavailable':r.cached?'Cached':!r.recent?'Delayed / closed':!r.ready&&minuteIST(received)<725?'Warming up':trend(r)
@@ -138,17 +176,19 @@
  }
  el('showPicks').onclick=()=>{el('scanFilter').value='Shortlist';el('scanSearch').value='';draw()}
  function draw(){
+  movers()
   discovery()
   const filter=el('scanFilter').value,query=el('scanSearch').value.trim().toUpperCase()
   const sort=el('scanSort').value
   const matches=rows.filter(r=>r.symbol.includes(query)&&(!el('scanFresh').checked||r.recent)&&(
    filter==='All stocks'||(filter==='Delayed / unavailable'&&!r.recent)||r.recent&&(
+   (filter==='Fast movers'&&mover(r).speed>=1.5)||filter===mover(r).side||
    (filter==='Shortlist'&&qualified(r))||filter===trend(r)||filter===r.event||
    (filter==='High agreement'&&r.ready&&r.score>=7&&r.ratio>=1.5)||
    (filter==='Volume ≥ 2×'&&r.unusual)||(filter==='Ranked'&&r.score))))
   matches.sort((a,b)=>{
    if(!!a.recent!==!!b.recent)return a.recent?-1:1
-   const x=a[sort],y=b[sort]
+   const x=sort==='speed'?mover(a).speed:a[sort],y=sort==='speed'?mover(b).speed:b[sort]
    if(x==null||y==null)return x==null&&y==null?a.symbol.localeCompare(b.symbol):x==null?1:-1
    return (ascending?1:-1)*(sort==='symbol'?x.localeCompare(y):x-y)||a.symbol.localeCompare(b.symbol)
   })
@@ -262,6 +302,9 @@
   let delay=Infinity,changed=false
   for(const r of rows){
    if(!r.recent)continue
+   const rollover=(Math.floor(r.stamp/60)+1)*60
+   if(r.mover&&now>=rollover){r.mover=null;changed=true}
+   if(r.mover)delay=Math.min(delay,rollover-now)
    if(now>r.stamp+30){r.recent=false;r.score=0;changed=true}
    else delay=Math.min(delay,r.stamp+30-now)
   }
@@ -272,6 +315,7 @@
   clearTimeout(next)
   if(!active()||busy)return
   busy=true
+  const requested=performance.now()
   try{
    const res=await fetch('/scanner',{headers:version?{'X-Pulse-Scan':version}:{},signal:AbortSignal.timeout(6000)})
    if(res.status===401){location.replace('/');return}
@@ -280,7 +324,7 @@
    if(Array.isArray(data.rows)){rows=data.rows;version=data.version;showResearch(data.research)}
    else if(!version||version!==data.version)throw Error()
    const key=version||JSON.stringify(rows)
-   received=data.now;loaded=performance.now()
+   received=data.now;loaded=requested
    el('scanStatus').textContent=(data.busy?'Scanning ':'Checked ')+data.done+'/'+data.total+' · '+date(received)+' IST'
    const viewKey=key+el('listName').value+Math.floor(received/300)
    if(viewKey!==lastData){draw();lastData=viewKey}

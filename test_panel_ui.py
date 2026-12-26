@@ -116,13 +116,23 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
           if(p==='/scanner')return {ok:true,json:async()=>({now:10000,total:50,done:1,
            research:{stamp:9990,regime:'Rising',ready:45,breadth:.7,picks:[{symbol:'TEST',group:'Banks',price:100,votes:7,moves:[1,2,3],daily:5,spread:.3,volume:2,support:96,resistance:99}],
            records:[['TEST',9990,'priced',100,100.15]],grouped:[[[100,100.15]]],checks:1,sessions:1},rows:[
-           {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,ready:true,recent:true,event:'Breakout'}]})}
+           {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,ready:true,recent:true,event:'Breakout',
+            mover:{side:'BUY',speed:2.1,move:1.2,atr:1,entry:102,stop:101,target:104,risk:1,reason:'Breakout'}}]})}
           if(p==='/watchlist')window.saved=JSON.parse(options.body)
           return old(p,options)
          }
          location.hash='scanner'
         }""")
         page.wait_for_selector('.scanStock',timeout=3000)
+        assert 'INFY · BUY' in page.inner_text('#moverLeaders')
+        page.click('#moverLeaders button')
+        assert 'Stop loss' in page.inner_text('.scanExtra')
+        page.click('.scanToggle')
+        page.click('#moverTools [data-mode=SELL]')
+        assert not page.locator('.scanStock').count()
+        page.click('#moverTools [data-mode=BUY]')
+        assert page.locator('.scanStock').count()==1
+        page.click('#moverTools [data-mode="All stocks"]')
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         assert 'unavailable' in page.inner_text('#regime')
         page.click('#researchPanel > summary')
