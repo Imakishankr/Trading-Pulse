@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added [Fast movers](docs/fast-movers.md) for NIFTY 50 paper screening with BUY, SELL and WAIT reasons, expiry, volatility-based stops and reference targets. The scanner never submits orders.
+
 - Restricted static asset selection and relay response headers. Only expected session cookies from successful login or logout pass through the HTTPS relay.
 - Replaced private deployment details in the current user guide and documentation. Pinned CI actions and added repository policies.
 - Verified the security update on Ubuntu and the Windows HTTPS relay. See the [deployment report](docs/journal/day-11.md#security-update) for results and limitations.

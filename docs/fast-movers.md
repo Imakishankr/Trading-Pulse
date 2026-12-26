@@ -20,4 +20,14 @@ Suppose the previous 20-minute high was â‚¹100, the latest completed close was â
 
 This is a rules-based screen, with no calibrated win probability. The public feed can miss short-lived moves. The browser checks for updates every three seconds. A new batch starts on demand after a 30-second cooldown. Calculations reuse the scanner's bars without additional quote calls. Instruments are from the existing NSE list.
 
+## Deployment verification
+
+The paper scanner was deployed from commit `a3828e5` on the v1.4.0 base. The upgrade guard passed. The application and state backup passed archive and checksum checks, and both database copies passed SQLite integrity checks. The four changed runtime files matched the staged build. The service was active and enabled with zero automatic restarts reported after deployment.
+
+All 16 local suites, the isolated sign-in and public quote preflight, and seven staged Ubuntu suites passed. Browser checks covered desktop and narrow screens. A separate process tested the installed scanner with synthetic BUY and SELL moves, isolated spikes, low volume, reversals, missing data, fallback quotes and expiry. Both production routes served sign-in and denied anonymous access to the scanner, state, overview and portfolio. No production account, live order or real-money position was used for these tests.
+
+In 30 timed trials per build, median local compute time for 50 analyses of the same synthetic 175-minute series fell from 43.8 ms to 33.4 ms compared with the initial preview. This excludes quote retrieval, network time and rendering. The benchmark does not measure trading performance.
+
+## Next validation step
+
 Before relying on the signals, record timestamped setups prospectively over multiple sessions. Measure the next executable price, target-before-stop rate, net result after costs, maximum drawdown and missed quotes. Count ambiguous stop/target bars conservatively and separate BUY and SELL results. Freeze parameters before testing on later sessions. No broker connection or trade is required.
