@@ -73,4 +73,49 @@ with TemporaryDirectory() as temp:
             assert tracker.screen(db,'OTHER',m,now,model)==m
         assert sum(r['total'] for r in tracker.comparison(db) if r['group']=='News hold')==2
         assert tracker.report(db)['stats']['All']['total']==4
-print('PASS news parsing, issuer matching, stale and unsafe inputs, hold and shadow tracking')
+for text,expected in [('Profit rose 15%', 'Positive'),('credit rating downgraded','Negative'),
+                      ('sales fell but profit rose','Neutral'),('no payment default','Neutral'),
+                      ('may win a contract','Neutral'),('Board meeting','Neutral')]:
+    assert news.classify(text)==expected, text
+assert news.subject('Infosys profit rose')=='INFY'
+assert not news.subject('TCS and Infosys profit rose')
+assert not news.subject('SBI Life Insurance Company profit rose')=='SBIN'
+pos=sample(body='Profit rose 10%')
+neg=sample(body='Profit fell 8%',source='BSE')
+media=sample(title='Infosys earnings rose',source='ET')
+with patch.object(news,'state',{'ET':(now,media,True)}):
+    assert not news.index(now)[1]['INFY']['official']
+    news.state['NSE']=(now,pos,True)
+    first=news.index(now)
+    assert news.index(now+1) is first
+    assert first[1]['INFY']['official']
+    news.state['BSE']=(now,neg,True)
+    mixed=news.index(now)[1]['INFY']
+    assert mixed['label']=='Neutral' and mixed['mixed'] and not mixed['official']
+    assert not news.index(now+601)[1]
+    news.state['NSE']=(now+21599,pos,True)
+    assert news.index(now+21599)[1]['INFY']['official']
+    assert not news.index(now+21600)[1]
+    news.state['NSE']=(now,pos,False)
+    news.state['BSE']=(now,neg,False)
+    news.state['ET']=(now,media,False)
+    assert not news.index(now)[1]
+
+with TemporaryDirectory() as temp:
+    path=Path(temp)/'tone.sqlite3'
+    tracker.initialize(path)
+    with closing(sqlite3.connect(path)) as db,db:
+        model=tracker.learn(db,now)
+        for side,label in [('BUY','Negative'),('SELL','Positive')]:
+            m=dict(side=side,entry=100,stop=99 if side=='BUY' else 101,target=102 if side=='BUY' else 98)
+            tone=dict(label=label,official=True)
+            assert tracker.screen(db,'TEST',m,now,model,tone=tone)['side']=='WAIT'
+            assert tracker.screen(db,'TEST',m,now,model)['side']=='WAIT'
+            assert tracker.screen(db,'MEDIA',m,now,model,tone=dict(tone,official=False))==m
+            assert tracker.screen(db,'OK',m,now,model,tone=dict(label='Neutral',official=False))==m
+            assert 'News' in tracker.screen(db,'RBI',m,now,model,'RBI Policy',tone)['reason']
+        assert sum(r['total'] for r in tracker.comparison(db) if r['group']=='Sentiment hold')==2
+    tracker.initialize(path)
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("select count(*) from tones where symbol='TEST' and official=1").fetchone()==(2,)
+print('PASS news, sentiment, coverage, cache expiry, signal holds and history')

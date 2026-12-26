@@ -36,7 +36,7 @@
  const columns=[['Stock','symbol'],['Price','price'],['Day %','change'],['Trend · votes','score'],['1m / 5m'],['Rel. volume','ratio'],['Range'],['Quote IST','stamp'],['Actions']]
  let ascending=false,expanded=false
  const finite=Number.isFinite
- for(const label of ['Fast movers','BUY','SELL','WAIT'])el('scanFilter').add(new Option(label))
+ for(const label of ['Fast movers','BUY','SELL','WAIT','Positive','Negative','Neutral','No coverage'])el('scanFilter').add(new Option(label))
  el('scanSort').add(new Option('3m speed · ATR','speed'))
  const mover=r=>r.recent&&r.mover?r.mover:{side:'WAIT',reason:'Fresh data unavailable'}
  const moveText=m=>finite(m.speed)?(m.move>0?'+':'')+m.move.toFixed(2)+'% · '+m.speed.toFixed(2)+' ATR':''
@@ -82,6 +82,11 @@
   const section=node('div','','scanDetail')
   const m=mover(r)
   section.append(node('strong','Paper · '+m.side+' · '+m.reason))
+  const tone=r.sentiment
+  if(tone?.count){
+   section.append(node('strong','News · '+tone.label+' · '+(tone.mixed?'Mixed reports':tone.official?'Exchange evidence':'Context only')),
+    node('span',tone.source+' · '+date(tone.stamp)+' IST · '+tone.title))
+  }else section.append(node('span','No matched stock news in the last 6 hours.'))
   if(finite(m.speed))section.append(node('span','3m '+moveText(m)+' · ATR(14) '+cash(m.atr)))
   if(m.side!=='WAIT')section.append(node('span','Entry '+cash(m.entry)+' · Stop loss '+cash(m.stop)+' · Target '+cash(m.target)+' · Risk/share '+cash(m.risk)))
   const market=node('div','','scanFacts')
@@ -135,6 +140,8 @@
   const stock=cell(toggle),m=mover(r)
   stock.append(node('small',m.side+(finite(m.speed)?' · '+m.speed.toFixed(2)+' ATR':''),m.side==='WAIT'?'muted':m.side==='BUY'?'up':'down'))
   if(m.side!=='WAIT')stock.append(node('small','Stop '+cash(m.stop)))
+  const tone=r.sentiment?.label||'No coverage'
+  stock.append(node('small','News · '+tone,tone==='Positive'?'up':tone==='Negative'?'down':'muted'))
   cell(cash(r.price),'numeric')
   cell(finite(r.change)?(r.change>0?'+':'')+r.change.toFixed(2)+'%':'—','numeric '+shade(r.change))
   const status=!r.stamp?'Unavailable':r.cached?'Cached':!r.recent?'Delayed / closed':!r.ready&&minuteIST(received)<725?'Warming up':trend(r)
@@ -182,7 +189,7 @@
   const filter=el('scanFilter').value,query=el('scanSearch').value.trim().toUpperCase()
   const sort=el('scanSort').value
   const matches=rows.filter(r=>r.symbol.includes(query)&&(!el('scanFresh').checked||r.recent)&&(
-   filter==='All stocks'||(filter==='Delayed / unavailable'&&!r.recent)||r.recent&&(
+   filter==='All stocks'||filter===(r.sentiment?.label||'No coverage')||(filter==='Delayed / unavailable'&&!r.recent)||r.recent&&(
    (filter==='Fast movers'&&mover(r).speed>=1.5)||filter===mover(r).side||
    (filter==='Shortlist'&&qualified(r))||filter===trend(r)||filter===r.event||
    (filter==='High agreement'&&r.ready&&r.score>=7&&r.ratio>=1.5)||
@@ -338,10 +345,10 @@
   }
   el('outcomeCoverage').textContent=(s.priced?'Gross '+price(s.gross)+' · Costs '+price(s.cost)+' · '+s.wins+' net wins · ':'')+
    ['Pending','Ambiguous','Missing','No fill','Too late'].map(k=>k+' '+(s[k]||0)).join(' · ')
-  for(const [symbol,d,t,state,ref,stop,target,entry,exit,net,bar,decision] of data.records){
+  for(const [symbol,d,t,state,ref,stop,target,entry,exit,net,bar,tone,decision] of data.records){
    if(side!=='All'&&side!==d)continue
    const item=node('details')
-   item.append(node('summary',date(t)+' · '+symbol+' '+d+' · '+(decision||'Before filter')+' · '+state+' · '+price(net)),
+   item.append(node('summary',date(t)+' · '+symbol+' '+d+' · '+(decision||'Before filter')+(tone?' · '+tone:'')+' · '+state+' · '+price(net)),
     node('p','Reference '+price(ref)+' · Entry '+price(entry)+' · Stop '+price(stop)+' · Target '+price(target)+
      ' · Exit '+price(exit)+(bar?' · Outcome bar '+date(bar)+' IST':'')))
    history.append(item)

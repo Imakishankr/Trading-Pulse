@@ -2,6 +2,27 @@
 
 Open the signed-in **Dashboard**. Market Wire shows the leading headline, source, publication time in IST and related notices. Open a headline to read the publisher's original item. Expand **More headlines & feed status** to check the last successful refresh. The calendar below the wire shows scheduled openings, holidays and upcoming policy meetings. It does not announce unscheduled trading halts.
 
+## Stock news sentiment
+
+In **Scanner**, choose Positive, Negative, Neutral or No coverage. Expand a symbol for a representative source, headline and IST publication time. Market Wire also shows individual story labels. Holiday notices show the weekday, for example **Next holiday · Tuesday, 2027-01-26 · Republic Day**.
+
+The scanner uses explicit language in matched exchange descriptions and unambiguous company-led media headlines. It reads up to 500 characters of filing description and 180 characters of title. It does not read linked PDFs. Each item is classified on ingestion. The combined label uses the last six hours of matched reports from successful checks at most ten minutes old.
+
+| Label | Interpretation | Fast Movers behavior |
+| --- | --- | --- |
+| Positive | Recognized phrases such as profit rose or wins a contract | Can pause SELL if an exchange filing supports the label |
+| Negative | Recognized phrases such as profit fell or credit rating downgraded | Can pause BUY if an exchange filing supports the label |
+| Neutral | No clear directional wording, or conflicting positive and negative evidence | No sentiment hold |
+| No coverage | No recent usable match | No sentiment hold. Check source health. |
+
+Speculation and negation cues make an item neutral. Neutral items do not cancel other directional evidence. Multiple reports do not increase conviction. Opposing directions cancel each other, including opposing media coverage. A media headline alone cannot impose a hold. RBI notices are market events without per-company sentiment. A neutral label describes language, not the risk of price movement.
+
+The 30-minute event guard and existing adaptive filter still apply first. A conflicting sentiment label can withhold a setup while the evidence qualifies. It cannot turn WAIT into BUY or SELL, reverse a signal or adjust a stop. Once held, a forecast stays withheld for its original minute. Later evidence can pause an active setup without changing the original record.
+
+**Scanner → Adaptive filter → Shown vs withheld** lists **Sentiment hold** results separately. The tracker preserves the initial label and exchange support for new forecasts, including withheld ones, and does not backfill legacy observations. Compare future priced results, missed winners and costs before drawing conclusions. Phrase matching can miss context or misread the subject and is not a probability model.
+
+One shared index serves all stocks and connected dashboards without additional news requests. It refreshes when the feed data changes or a freshness or event boundary passes. A local 40-trial synthetic test over 50 symbols and 2,000 cached items measured median lookup times of 5.10 ms for the prior repeated search, 1.00 ms to rebuild the index and 0.007 ms to reuse it. This excludes downloads, classification at ingestion and the rest of the scan.
+
 ## Sources and freshness
 
 | Feed | Poll interval after each request | Use |

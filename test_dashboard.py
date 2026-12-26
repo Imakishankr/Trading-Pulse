@@ -13,6 +13,8 @@ assert not schedule(fri.replace(hour=9,minute=14))['inside']
 def notice(month,day):
     return ' '.join(schedule(datetime(2027,month,day,10,tzinfo=IST))['notices'])
 assert 'Republic Day' in ' '.join(schedule(fri.replace(day=26))['notices'])
+assert 'Tuesday, 2027-01-26 · Republic Day' in notice(1,26)
+assert 'Wednesday, 2027-03-10' in notice(1,27)
 assert 'Market closed' in notice(1,26) and 'Holiday today' in notice(1,26)
 assert '27 Jan, 09:15 IST' in notice(1,26)
 assert 'Regular session scheduled' in notice(1,27)

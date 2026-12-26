@@ -162,7 +162,7 @@ function marketWire(feed){
   a.href=x.link;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer'
   const tag=node('small')
   if(x.breaking)tag.append(node('b','BREAKING','wireFlash'))
-  tag.append([x.source,x.symbol,x.event,ts(x.stamp,true)].filter(Boolean).join(' · '))
+  tag.append([x.source,x.symbol,x.tone,x.event,ts(x.stamp,true)].filter(Boolean).join(' · '))
   a.append(tag,node(i?'span':'strong',x.title))
   $(i===0?'wireLead':i<4?'wireList':'wireMore').append(a)
  })

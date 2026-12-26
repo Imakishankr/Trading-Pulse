@@ -123,6 +123,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
            research:{stamp:9990,regime:'Rising',ready:45,breadth:.7,picks:[{symbol:'TEST',group:'Banks',price:100,votes:7,moves:[1,2,3],daily:5,spread:.3,volume:2,support:96,resistance:99}],
            records:[['TEST',9990,'priced',100,100.15]],grouped:[[[100,100.15]]],checks:1,sessions:1},rows:[
            {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,ready:true,recent:true,event:'Breakout',
+            sentiment:{label:'Positive',count:1,source:'NSE',official:true,title:'Quarterly profit rose',stamp:9950},
             mover:{side:'BUY',speed:2.1,move:1.2,atr:1,entry:102,stop:101,target:104,risk:1,reason:'Breakout'}}]})}
           if(p==='/watchlist')window.saved=JSON.parse(options.body)
           return old(p,options)
@@ -130,6 +131,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
          location.hash='scanner'
         }""")
         page.wait_for_selector('.scanStock',timeout=3000)
+        assert 'News · Positive' in page.inner_text('.scanStock')
+        page.select_option('#scanFilter',label='Negative')
+        assert not page.locator('.scanStock').count()
+        page.select_option('#scanFilter',label='Positive')
+        assert page.locator('.scanStock').count()==1
+        page.select_option('#scanFilter',label='All stocks')
         assert 'BUY early · Withheld' in page.inner_text('#learningRows')
         assert '50.0% net wins' in page.locator('#learningCompare').text_content()
         assert '50.0%' in page.inner_text('#outcomeStats') and '₹0.80' in page.inner_text('#outcomeStats')

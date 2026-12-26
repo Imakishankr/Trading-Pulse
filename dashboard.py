@@ -44,7 +44,8 @@ def notices(now, inside, boundary):
     holiday = min((d for d in HOLIDAYS if d >= today),default=None)
     if holiday:
         prefix = 'Holiday today' if holiday == today else 'Next holiday'
-        lines.append(f'{prefix} · {holiday} · {HOLIDAY_NAMES.get(holiday,"NSE cash market")}')
+        weekday = datetime.fromisoformat(holiday).strftime('%A')
+        lines.append(f'{prefix} · {weekday}, {holiday} · {HOLIDAY_NAMES.get(holiday,"NSE cash market")}')
     for start,end,title in EVENTS:
         if today <= end and start <= (now+timedelta(days=45)).date().isoformat():
             lines.append(('Upcoming' if today<start else 'Scheduled now')+

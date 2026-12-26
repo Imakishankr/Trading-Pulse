@@ -2,6 +2,7 @@
 from contextlib import closing
 import math
 import sqlite3
+from news import NO_NEWS, conflict
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS signals(
@@ -14,6 +15,9 @@ CREATE INDEX IF NOT EXISTS timeline ON signals(minute DESC);
 CREATE TABLE IF NOT EXISTS decisions(
  symbol TEXT, side TEXT, minute INTEGER, decision TEXT, samples INTEGER,
  wins INTEGER, days INTEGER, mean_bps REAL, PRIMARY KEY(symbol,side,minute));
+CREATE TABLE IF NOT EXISTS tones(
+ symbol TEXT, side TEXT, minute INTEGER, label TEXT, official INTEGER,
+ PRIMARY KEY(symbol,side,minute));
 """
 
 
@@ -61,14 +65,22 @@ def learn(db, now):
     return result
 
 
-def screen(db, symbol, mover, now, model, event=''):
+def screen(db, symbol, mover, now, model, event='', tone=None):
     # Keep the raw forecast for counterfactual scoring, even if withheld.
     record(db,symbol,mover,now)
     key = cohort(mover['side'],now)
     rule = model[key]
     identity = symbol,mover['side'],now//60
+    tone = tone or NO_NEWS
+    decision = rule['decision']
+    if event:
+        decision='News · '+event
+    elif decision!='Withheld' and conflict(mover['side'],tone):
+        decision='Sentiment · '+tone['label']
+    db.execute('INSERT OR IGNORE INTO tones VALUES (?,?,?,?,?)',
+               (*identity,tone['label'],int(tone['official'])))
     db.execute('INSERT OR IGNORE INTO decisions VALUES (?,?,?,?,?,?,?,?)',
-               (*identity,'News · '+event if event else rule['decision'],rule['samples'],rule['wins'],rule['days'],rule['mean']))
+               (*identity,decision,rule['samples'],rule['wins'],rule['days'],rule['mean']))
     decision,n,wins = db.execute("""SELECT decision,samples,wins FROM decisions
         WHERE symbol=? AND side=? AND minute=?""",identity).fetchone()
     if decision.startswith('News · ') or event:
@@ -76,6 +88,9 @@ def screen(db, symbol, mover, now, model, event=''):
         return dict(side='WAIT',withheld=True,reason=label+' · 30-minute event risk window')
     if decision=='Withheld':
         return dict(side='WAIT', withheld=True, reason=f'{key} withheld · {wins}/{n} prior net wins and losses in both periods')
+    if decision.startswith('Sentiment · ') or conflict(mover['side'],tone):
+        label=decision if decision.startswith('Sentiment · ') else 'Sentiment · '+tone['label']
+        return dict(side='WAIT',withheld=True,reason=label+' filing conflicts with '+mover['side'])
     return mover
 
 
@@ -83,6 +98,7 @@ def comparison(db):
     return [dict(side=side,group=group,total=count,priced=priced,wins=wins or 0,net=net)
             for side,group,count,priced,wins,net in db.execute("""
         SELECT side, CASE WHEN decision LIKE 'News · %' THEN 'News hold'
+        WHEN decision LIKE 'Sentiment · %' THEN 'Sentiment hold'
         WHEN decision='Withheld' THEN 'Withheld' ELSE 'Shown' END,
         count(*),count(net),sum(net>0),sum(net) FROM decisions
         JOIN signals USING(symbol,side,minute) GROUP BY 1,2 ORDER BY 1,2""")]
@@ -185,7 +201,8 @@ def report(db):
                 item['cost'] += cost
                 item['net'] += net
     records = db.execute("""SELECT symbol,side,seen,state,reference,stop,target,entry,exit,net,
-        CASE WHEN exit IS NOT NULL OR state='Ambiguous' THEN (cursor-1)*60 END,decision
+        CASE WHEN exit IS NOT NULL OR state='Ambiguous' THEN (cursor-1)*60 END,label,decision
         FROM signals LEFT JOIN decisions USING(symbol,side,minute)
+        LEFT JOIN tones USING(symbol,side,minute)
         ORDER BY minute DESC,seen DESC,symbol,side LIMIT 100""").fetchall()
     return dict(stats=stats,records=records)

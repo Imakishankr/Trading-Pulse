@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added per-stock news tone, a shared in-memory news index, paper sentiment holds with forward scoring, and weekday labels on holiday notices.
+
 - Added [Market Wire](docs/market-wire.md), source health, larger market notices and time-limited paper holds for selected corporate and policy events.
 
 - Added an [adaptive paper filter](docs/adaptive-filter.md) using prior-session outcomes, plus dashboard notices for regular hours, holidays and scheduled events.

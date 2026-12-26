@@ -1,5 +1,7 @@
 # Trading Pulse
 
+[Stock news sentiment](docs/market-wire.md#stock-news-sentiment) · Filter NIFTY 50 symbols by news tone and review conflicting paper setups. Holiday notices include the weekday.
+
 [Market Wire](docs/market-wire.md) · Follow exchange filings, RBI releases and financial headlines. Inspect temporary news holds in the paper scanner.
 
 [Adaptive paper filter and market notices](docs/adaptive-filter.md) · See how prior results can turn weak Fast Movers into WAIT, compare withheld outcomes and read scheduled NSE notices.

@@ -221,7 +221,9 @@ def batch():
                             if not session(now) or not fresh(result,now):
                                 result['mover'] = dict(side='WAIT',reason='Need a fresh quote in the current minute')
                             elif result['mover']['side'] != 'WAIT':
-                                result['mover'] = tracker.screen(db,symbol,result['mover'],now,model,news.risk(symbol,now))
+                                events,tones,_ = news.index(now)
+                                result['mover'] = tracker.screen(db,symbol,result['mover'],now,model,
+                                    events.get('*') or events.get(symbol,''),tones.get(symbol))
                     except Exception:
                         result['mover'] = dict(side='WAIT',reason='Tracking unavailable')
                         unavailable()
@@ -253,20 +255,22 @@ def snapshot():
         rows = [r.copy() for r in _rows.values()]
         busy, done, generation = _busy, _done, _generation
         report, serial = _report, _serial
-    paused = []
+    events,tones,revision = news.index(now)
     for r in rows:
+        r['sentiment'] = tones.get(r['symbol'],news.NO_NEWS)
         r['recent'] = bool(trading and r.get('stamp') and not r['cached'] and 0 <= now-r['stamp'] <= 30)
         r['score'] = r.get('strength', 0) if r['recent'] else 0
         if not r['recent'] or now//60 != r['stamp']//60:
             r['mover'] = dict(side='WAIT', reason='Need a fresh quote in the current minute')
         elif r.get('mover',{}).get('side') in ('BUY','SELL'):
             # A new filing may arrive between scans. Preserve the first ledger decision.
-            event = news.risk(r['symbol'],now)
+            event = events.get('*') or events.get(r['symbol'])
             if event:
-                paused.append(r['symbol']+event.replace(' ',''))
                 r['mover'] = dict(side='WAIT',withheld=True,reason='News · '+event+' · 30-minute event risk window')
+            elif news.conflict(r['mover']['side'],r['sentiment']):
+                r['mover'] = dict(side='WAIT',withheld=True,reason='New filing sentiment conflicts with '+r['mover']['side'])
     rows.sort(key=lambda r: (-r['score'], -int(r['recent']), r['symbol']))
     # A completion replaces one row. Freshness can also change between completions.
     fresh=','.join(r['symbol'] for r in rows if r['recent'])
-    version=f'{generation}-{done}-{now//60}-{fresh}-{serial}-'+','.join(paused)
+    version=f'{generation}-{done}-{now//60}-{fresh}-{serial}-{revision}'
     return dict(now=now, done=done, busy=busy, total=len(SYMBOLS), rows=rows,version=version,tracker=report)

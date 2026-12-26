@@ -5,7 +5,7 @@ from html import unescape
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree
-from threading import Thread
+from threading import Thread, Lock
 import re
 import time
 
@@ -91,6 +91,33 @@ RULES = [
 ]
 state = {}
 
+# Match a single named subject in media headlines. Never trade on a ticker substring.
+ALIASES = {name.lower():sym for sym,name in
+           (line.split(' ',1) for line in ISSUERS.splitlines())
+           if ' ' in name or name in ('Infosys','Cipla','ITC','NTPC')}
+ALIASES.update({'tcs':'TCS','sbi':'SBIN','hcltech':'HCLTECH','larsen & toubro':'LT',
+                'mahindra & mahindra':'M&M','ongc':'ONGC','bajaj auto':'BAJAJ-AUTO'})
+SUBJECT = re.compile(r'(?<!\w)(?:'+'|'.join(map(re.escape,sorted(ALIASES,key=len,reverse=True)))+r')(?!\w)',re.I)
+UP = re.compile(r'\b(?:(?:profit|earnings|revenue|sales) (?:rise[sn]?|rose|grow[sn]?|grew|jump(?:s|ed)?|surge[sd]?|increase[sd]?|up|double[sd]?)|(?:wins?|secures?|bags?|won) (?:a |an |new )*(?:contract|order)|credit rating (?:upgrade[d]?|raised)|rating upgrade|raises guidance|order win)\b',re.I)
+DOWN = re.compile(r'\b(?:(?:profit|earnings|revenue|sales) (?:fall[sn]?|fell|drop(?:s|ped)?|decline[sd]?|down|plunge[sd]?)|(?:posts?|reports?) (?:a )?net loss|credit rating (?:downgrade[d]?|lowered)|rating downgrade|cuts guidance|payment default|imposition of penalty|penalty imposed|order cancellation)\b',re.I)
+UNCERTAIN = re.compile(r'\b(?:not|no|never|denies|denial|without|may|might|could|would|expected|expects?|forecast|likely|rumou?rs?|proposed|clarification|reversal|reversed|withdrawn|trading window|newspaper)\b|\?',re.I)
+
+
+def subject(headline):
+    matches = list(SUBJECT.finditer(headline))
+    if len(matches)==1 and matches[0].start()==0:
+        return ALIASES[matches[0].group().lower()]
+    return ''
+
+
+def classify(text):
+    if UNCERTAIN.search(text):
+        return 'Neutral'
+    up,down = UP.search(text),DOWN.search(text)
+    if bool(up)==bool(down):
+        return 'Neutral'
+    return 'Positive' if up else 'Negative'
+
 
 def category(source, title, body):
     if source == 'RBI':
@@ -134,12 +161,13 @@ def parse(source, raw, now):
                 continue
             filing = source in ('BSE','NSE')
             body = clean(item.findtext('description'))[:500] if filing else ''
-            symbol = NAMES.get(issuer(title),'') if filing else ''
+            symbol = NAMES.get(issuer(title),'') if filing else subject(title) if source=='ET' else ''
+            tone = classify(body if filing else title) if symbol else ''
             event = category(source,title,body)
             if filing and body:
                 detail = body.split('|SUBJECT:')[-1].strip()
                 title = title+' — '+detail[:135]+('…' if len(detail)>135 else '')
-            row = dict(source=source,stamp=stamp,link=link,title=title,event=event,symbol=symbol)
+            row = dict(source=source,stamp=stamp,link=link,title=title,event=event,symbol=symbol,tone=tone)
             if link not in result or result[link]['stamp']<stamp:
                 result[link]=row
         except (ValueError,OverflowError,TypeError,IndexError):
@@ -184,13 +212,57 @@ def active(item, now, last):
     return bool(item['event'] and 0<=now-last<=600 and 0<=now-item['stamp']<1800)
 
 
+_lock = Lock()
+_cached = None
+EMPTY = (0,(),False)
+NO_NEWS = dict(label='No coverage',official=False,count=0)
+
+
+def index(now):
+    """Share a single per-symbol index until a feed changes or a time gate expires."""
+    global _cached
+    with _lock:
+        feeds = tuple(state.get(src,EMPTY) for src in FEEDS)
+        if (_cached and _cached[0]<=now<_cached[1] and
+                all(a is b for a,b in zip(feeds,_cached[2]))):
+            return _cached[3]
+        expiry = now+601
+        events,by_symbol = {},{}
+        for src,(last,items,ok) in zip(FEEDS,feeds):
+            if not 0<=now-last<=600:
+                continue
+            expiry=min(expiry,last+601)
+            for item in items:
+                sym,stamp=item['symbol'],item['stamp']
+                if (src=='RBI' or sym) and active(item,now,last):
+                    expiry=min(expiry,stamp+1800)
+                    events.setdefault('*' if src=='RBI' else sym,src+' '+item['event'])
+                if not ok or not sym or not 0<=now-stamp<21600:
+                    continue
+                expiry=min(expiry,stamp+21600)
+                by_symbol.setdefault(sym,[]).append(item)
+        tones={}
+        for sym,items in by_symbol.items():
+            directional=[i for i in items if i['tone']!='Neutral']
+            labels={i['tone'] for i in directional}
+            label=next(iter(labels)) if len(labels)==1 else 'Neutral'
+            official=label!='Neutral' and any(i['source'] in ('BSE','NSE') for i in directional)
+            evidence=[i for i in directional if i['source'] in ('BSE','NSE')] if official else directional or items
+            lead=max(evidence,key=lambda i:i['stamp'])
+            tones[sym]=dict(label=label,official=official,count=len(items),mixed=len(labels)>1,
+                            source=lead['source'],stamp=lead['stamp'],title=lead['title'])
+        version=1 if not _cached else _cached[3][2]+1
+        _cached=now,expiry,feeds,(events,tones,version)
+        return _cached[3]
+
+
 def risk(symbol, now):
-    for source in ('RBI','NSE','BSE'):
-        last,items,_ = state.get(source,(0,[],False))
-        for item in items:
-            if (source=='RBI' or item['symbol']==symbol) and active(item,now,last):
-                return source+' '+item['event']
-    return ''
+    events=index(now)[0]
+    return events.get('*') or events.get(symbol,'')
+
+
+def conflict(side, tone):
+    return tone['official'] and (side,tone['label']) in (('BUY','Negative'),('SELL','Positive'))
 
 
 def snapshot(now):
