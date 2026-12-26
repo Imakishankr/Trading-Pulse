@@ -1,6 +1,6 @@
-import asyncio,os,math,secrets,copy
+import asyncio,os,math,secrets,copy,time
 import feed_health
-import owner,portfolio,dashboard,scanner,intelligence,research
+import owner,portfolio,dashboard,scanner,intelligence,research,news
 from app import *
 from market import regular_day, paper_quote
 from indicators import RULES, agreement
@@ -292,7 +292,8 @@ class Web(Handler):
                     scan['research']=observer
                 return self.reply(200,json.dumps(scan,allow_nan=False,separators=(',',':')).encode())
             if self.path=='/overview':
-                return self.reply(200,json.dumps(dict(dashboard.overview(),quality=feed_health.latest),allow_nan=False).encode())
+                return self.reply(200,json.dumps(dict(dashboard.overview(),quality=feed_health.latest,
+                    news=news.snapshot(int(time.time()))),allow_nan=False).encode())
             if self.path in ('/dashboard.css','/dashboard.js','/scanner.js'):
                 files={'/dashboard.css':'dashboard.css','/dashboard.js':'dashboard.js','/scanner.js':'scanner.js'}
                 return self.reply(200,(root/files[self.path]).read_bytes(),'text/css' if self.path.endswith('css') else 'text/javascript')
@@ -582,6 +583,7 @@ async def run():
             last_cycle=time.monotonic()
             await asyncio.sleep(6)
 if __name__=='__main__':
+    news.start()
     scanner.start_tracker(statefile.parent)
     server=ThreadingHTTPServer(('127.0.0.1',8770),Web)
     threading.Thread(target=feed_health.run,args=(statefile.parent,),daemon=True).start()

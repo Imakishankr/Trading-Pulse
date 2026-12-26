@@ -140,8 +140,36 @@ function plot(){
  box.onpointermove=e=>{const xx=Math.min(width,Math.max(0,e.clientX-box.getBoundingClientRect().left-6));$('crosshair').setAttribute('d','M'+(6+xx)+' 6V210');inspect(start+(end-start)*xx/width)}
  box.onpointerleave=()=>{$('crosshair')?.removeAttribute('d');inspect(null)}
 }
+function marketWire(feed){
+ const box=$('marketWire')
+ if(!box||viewer)return
+ box.hidden=false
+ const items=feed?.items||[],sources=feed?.sources||[]
+ const health=$('wireHealth')
+ health.textContent=sources.length?sources.filter(x=>x.ok).length+' / '+sources.length+' feeds current · IST':'Feeds unavailable'
+ const key=JSON.stringify(feed||null)
+ if(box.wireKey===key)return
+ box.wireKey=key
+ $('wireSources').replaceChildren(...sources.map(x=>node('span',x.source+' · '+(x.ok?'Checked ':'Delayed · last success ')+(x.checked?ts(x.checked,true):'—'))))
+ for(const id of ['wireLead','wireList','wireMore'])$(id).replaceChildren()
+ if(!items.length){$('wireLead').append(node('p','Waiting for dated headlines. Calendar notices are separate.'));return}
+ const lead=items.find(x=>x.breaking)||items.find(x=>x.source==='ET'&&now()-x.stamp<10800)||items[0]
+ const ordered=[lead]
+ for(const x of items)if(!ordered.some(i=>i.source===x.source))ordered.push(x)
+ for(const x of items)if(!ordered.includes(x))ordered.push(x)
+ ordered.forEach((x,i)=>{
+  const a=node('a')
+  a.href=x.link;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer'
+  const tag=node('small')
+  if(x.breaking)tag.append(node('b','BREAKING','wireFlash'))
+  tag.append([x.source,x.symbol,x.event,ts(x.stamp,true)].filter(Boolean).join(' · '))
+  a.append(tag,node(i?'span':'strong',x.title))
+  $(i===0?'wireLead':i<4?'wireList':'wireMore').append(a)
+ })
+}
 function render(){
  const d=data
+ marketWire(d.news)
  const notices=$('marketNotices'),lines=d.schedule.notices||[]
  if(notices){
   if(notices.dataset.key!==JSON.stringify(lines)){
@@ -254,7 +282,7 @@ async function load(){
   if(!Array.isArray(d.indices))throw Error()
   qualityPanel(d.quality)
   offset=d.now-Math.floor(Date.now()/1000);data=d;feedError=false;render()
- }catch{qualityPanel(null);feedError=true;$('feed').textContent='Feed unavailable';if($('marketNotices'))$('marketNotices').hidden=true}
+ }catch{qualityPanel(null);marketWire(null);feedError=true;$('feed').textContent='Feed unavailable';if($('marketNotices'))$('marketNotices').hidden=true}
  finally{busy=false;connection(viewer?!feedError:connected);timer=setTimeout(load,data?.loading?2000:15000)}
 }
 $('focus').onclick=()=>{multiple=false;benchmarksIfReady()}

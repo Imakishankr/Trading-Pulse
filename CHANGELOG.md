@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added [Market Wire](docs/market-wire.md), source health, larger market notices and time-limited paper holds for selected corporate and policy events.
+
 - Added an [adaptive paper filter](docs/adaptive-filter.md) using prior-session outcomes, plus dashboard notices for regular hours, holidays and scheduled events.
 
 - Added a persistent [paper prediction tracker](docs/prediction-performance.md) with background observation, separate BUY/SELL results, cost estimates and explicit outcomes for incomplete data.

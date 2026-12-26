@@ -61,16 +61,19 @@ def learn(db, now):
     return result
 
 
-def screen(db, symbol, mover, now, model):
+def screen(db, symbol, mover, now, model, event=''):
     # Keep the raw forecast for counterfactual scoring, even if withheld.
     record(db,symbol,mover,now)
     key = cohort(mover['side'],now)
     rule = model[key]
     identity = symbol,mover['side'],now//60
     db.execute('INSERT OR IGNORE INTO decisions VALUES (?,?,?,?,?,?,?,?)',
-               (*identity,rule['decision'],rule['samples'],rule['wins'],rule['days'],rule['mean']))
+               (*identity,'News · '+event if event else rule['decision'],rule['samples'],rule['wins'],rule['days'],rule['mean']))
     decision,n,wins = db.execute("""SELECT decision,samples,wins FROM decisions
         WHERE symbol=? AND side=? AND minute=?""",identity).fetchone()
+    if decision.startswith('News · ') or event:
+        label = decision if decision.startswith('News · ') else 'News · '+event
+        return dict(side='WAIT',withheld=True,reason=label+' · 30-minute event risk window')
     if decision=='Withheld':
         return dict(side='WAIT', withheld=True, reason=f'{key} withheld · {wins}/{n} prior net wins and losses in both periods')
     return mover
@@ -79,7 +82,8 @@ def screen(db, symbol, mover, now, model):
 def comparison(db):
     return [dict(side=side,group=group,total=count,priced=priced,wins=wins or 0,net=net)
             for side,group,count,priced,wins,net in db.execute("""
-        SELECT side, CASE WHEN decision='Withheld' THEN 'Withheld' ELSE 'Shown' END,
+        SELECT side, CASE WHEN decision LIKE 'News · %' THEN 'News hold'
+        WHEN decision='Withheld' THEN 'Withheld' ELSE 'Shown' END,
         count(*),count(net),sum(net>0),sum(net) FROM decisions
         JOIN signals USING(symbol,side,minute) GROUP BY 1,2 ORDER BY 1,2""")]
 

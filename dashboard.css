@@ -146,6 +146,21 @@ a,b,.good,.up{color:var(--mint)}a{text-decoration:none}.bad,.down{color:var(--re
 #outcomePanel .flex{flex-wrap:wrap}
 #marketNotices:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 20px;padding:12px 14px;background:var(--soft);border-left:4px solid var(--blue);border-radius:8px;font-size:13px;line-height:1.5}
 #marketNotices strong{color:var(--blue)}
+#marketNotices:not([hidden]){padding:15px 18px;font-size:15px;align-items:center;margin-bottom:14px}
+#marketNotices strong{font-size:clamp(17px,1.5vw,22px)}
+#marketWire{margin:0 0 12px;background:#101e34;color:#f2f6ff;border-radius:14px;overflow:hidden;box-shadow:0 6px 18px #08162a1c}
+#marketWire .wireTop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#192e4c;gap:6px 12px;padding:10px 18px;font-size:12px;color:#c0d3ef}
+#marketWire .wireTop strong{letter-spacing:2px;color:#fff;border-left:4px solid #ff495a;padding-left:10px;font-size:15px}
+#marketWire a{display:grid;gap:6px;color:#f2f6ff;text-decoration:none;min-width:0;overflow-wrap:anywhere;padding:14px 18px;line-height:1.35}
+#marketWire a:hover,#marketWire a:focus-visible{background:#233b5b;text-decoration:underline}
+#marketWire small{color:#9bceff;font:600 12px/1.6 system-ui}
+#marketWire .wireFlash{display:inline-block;color:white;background:#bc1734;padding:2px 8px;margin-right:10px;border-radius:3px;letter-spacing:1px}
+#wireLead strong{font:700 clamp(20px,2vw,30px)/1.2 Georgia,serif;color:#fff}
+#wireList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));border-top:1px solid #364967;font-size:14px}
+#marketWire details{padding:8px 18px;border-top:1px solid #364967;font-size:13px}
+#marketWire summary{cursor:pointer;color:#c0d3ef}
+#wireSources{display:flex;flex-wrap:wrap;gap:10px;padding:12px 0}
+#wireMore{max-height:340px;overflow:auto}
 #learningRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:8px}
 #learningRows div{display:grid;gap:6px;background:var(--soft);padding:12px;border-radius:10px;font-variant-numeric:tabular-nums}
 #learningCompare p{font-variant-numeric:tabular-nums}

@@ -1,5 +1,7 @@
 # Adaptive paper filter and market notices
 
+[Market Wire](market-wire.md) adds a separate news hold for recent official releases. News holds are scored separately from the adaptive filter. The calendar remains informational.
+
 Open **Scanner → Adaptive filter**. Each card shows the decision, priced samples, sessions, net wins and mean net return in basis points for one group. BUY and SELL are evaluated separately, before 12:05 IST and from 12:05 onward. Only the Fast Movers paper screen uses this filter. No model can place orders, reverse a direction or change a stop or target.
 
 ## How it learns
