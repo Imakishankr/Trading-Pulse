@@ -114,6 +114,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
          const old=window.fetch
          window.fetch=async(p,options)=>{
           if(p==='/scanner')return {ok:true,json:async()=>({now:10000,total:50,done:1,
+           tracker:{updated:10000,stats:{All:{total:3,priced:2,wins:1,Target:1,Stop:1,Ambiguous:1,net:80,gross:100,cost:20}},
+            records:[['TEST','BUY',9990,'Target',10000,9900,10200,10000,10200,190,10200]]},
            research:{stamp:9990,regime:'Rising',ready:45,breadth:.7,picks:[{symbol:'TEST',group:'Banks',price:100,votes:7,moves:[1,2,3],daily:5,spread:.3,volume:2,support:96,resistance:99}],
            records:[['TEST',9990,'priced',100,100.15]],grouped:[[[100,100.15]]],checks:1,sessions:1},rows:[
            {symbol:'INFY',stamp:10000,price:102,frames:[],direction:1,score:7,ready:true,recent:true,event:'Breakout',
@@ -124,6 +126,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
          location.hash='scanner'
         }""")
         page.wait_for_selector('.scanStock',timeout=3000)
+        assert '50.0%' in page.inner_text('#outcomeStats') and '₹0.80' in page.inner_text('#outcomeStats')
+        assert 'Ambiguous 1' in page.inner_text('#outcomeCoverage')
+        page.click('#outcomePanel > details:first-of-type > summary')
+        assert 'TEST BUY' in page.inner_text('#outcomeRows')
+        page.select_option('#outcomeSide',value='SELL')
+        assert 'No signals' in page.inner_text('#outcomeStatus')
+        page.select_option('#outcomeSide',value='All')
         assert 'INFY · BUY' in page.inner_text('#moverLeaders')
         page.click('#moverLeaders button')
         assert 'Stop loss' in page.inner_text('.scanExtra')

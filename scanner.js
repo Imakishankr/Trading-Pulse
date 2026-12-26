@@ -296,6 +296,38 @@
   }
   performancePanel()
  }
+ let ledger
+ function outcomes(data){
+  if(data&&ledger&&data.updated===ledger.updated&&el('outcomeSide').value===el('outcomePanel').dataset.side)return
+  ledger=data
+  const side=el('outcomeSide').value,stats=el('outcomeStats'),history=el('outcomeRows')
+  el('outcomePanel').dataset.side=side
+  stats.replaceChildren();history.replaceChildren()
+  el('outcomeCoverage').textContent=''
+  const s=data?.stats?.[side]
+  el('outcomeStatus').textContent=!data?'Tracker unavailable · results withheld':
+   'Since tracking started · '+date(data.updated)+' IST · '+(s?s.total+' signals · '+s.priced+' priced':'No signals yet')
+  if(!s)return
+  const price=n=>finite(n)?'₹'+(n/100).toFixed(2):'—'
+  const rate=n=>s.priced?(100*n/s.priced).toFixed(1)+'%':'—'
+  const metrics=[['Target hits',s.Target||0],['Stop hits',s.Stop||0],['Timed exits',s.Timed||0],
+   ['Target rate',rate(s.Target||0)],['Net win rate',rate(s.wins)],['Net P&L',s.priced?price(s.net):'—']]
+  for(const [label,value] of metrics){
+   const tile=node('div',label);tile.append(node('strong',String(value)));stats.append(tile)
+  }
+  el('outcomeCoverage').textContent=(s.priced?'Gross '+price(s.gross)+' · Costs '+price(s.cost)+' · '+s.wins+' net wins · ':'')+
+   ['Pending','Ambiguous','Missing','No fill','Too late'].map(k=>k+' '+(s[k]||0)).join(' · ')
+  for(const [symbol,d,t,state,ref,stop,target,entry,exit,net,bar] of data.records){
+   if(side!=='All'&&side!==d)continue
+   const item=node('details')
+   item.append(node('summary',date(t)+' · '+symbol+' '+d+' · '+state+' · '+price(net)),
+    node('p','Reference '+price(ref)+' · Entry '+price(entry)+' · Stop '+price(stop)+' · Target '+price(target)+
+     ' · Exit '+price(exit)+(bar?' · Outcome bar '+date(bar)+' IST':'')))
+   history.append(item)
+  }
+  if(!history.childElementCount)history.textContent='No matching signals among the latest 100.'
+ }
+ el('outcomeSide').onchange=()=>outcomes(ledger)
  let loaded=0,lastData,version,expiry
  function expireRows(){
   clearTimeout(expiry)
@@ -322,7 +354,7 @@
    if(res.status===401){location.replace('/');return}
    if(!res.ok)throw Error()
    const data=await res.json()
-   if(Array.isArray(data.rows)){rows=data.rows;version=data.version;showResearch(data.research)}
+   if(Array.isArray(data.rows)){rows=data.rows;version=data.version;showResearch(data.research);outcomes(data.tracker)}
    else if(!version||version!==data.version)throw Error()
    const key=version||JSON.stringify(rows)
    received=data.now;loaded=requested
@@ -331,7 +363,7 @@
    if(viewKey!==lastData){draw();lastData=viewKey}
    expireRows()
   }catch{
-   lastData=null;version=null;rows=[];showResearch(null);draw();el('scanStatus').textContent='Scan unavailable · retrying'
+   lastData=null;version=null;rows=[];showResearch(null);outcomes(null);draw();el('scanStatus').textContent='Scan unavailable · retrying'
   }finally{busy=false;if(active())next=setTimeout(poll,3000)}
  }
  el('scanSearch').oninput=draw

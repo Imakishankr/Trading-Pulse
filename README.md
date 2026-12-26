@@ -1,5 +1,7 @@
 # Trading Pulse
 
+[Prediction performance](docs/prediction-performance.md) · Audit fast-mover BUY and SELL signals, target and stop hits, net win rate and simulated profit after costs.
+
 [Fast movers guide](docs/fast-movers.md) · Screen NIFTY 50 moves, inspect BUY, SELL or WAIT reasons, and review paper entry, stop and target levels.
 
 [![Pulse checks](https://github.com/Imakishankr/Trading-Pulse/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Imakishankr/Trading-Pulse/actions/workflows/check.yml)

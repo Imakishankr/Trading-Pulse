@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a persistent [paper prediction tracker](docs/prediction-performance.md) with background observation, separate BUY/SELL results, cost estimates and explicit outcomes for incomplete data.
+
 - Added [Fast movers](docs/fast-movers.md) for NIFTY 50 paper screening with BUY, SELL and WAIT reasons, expiry, volatility-based stops and reference targets. The scanner never submits orders.
 
 - Restricted static asset selection and relay response headers. Only expected session cookies from successful login or logout pass through the HTTPS relay.

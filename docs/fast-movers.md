@@ -28,6 +28,8 @@ All 16 local suites, the isolated sign-in and public quote preflight, and seven 
 
 In 30 timed trials per build, median local compute time for 50 analyses of the same synthetic 175-minute series fell from 43.8 ms to 33.4 ms compared with the initial preview. This excludes quote retrieval, network time and rendering. The benchmark does not measure trading performance.
 
-## Next validation step
+## Forward validation
+
+The [prediction performance tracker](prediction-performance.md) now records each observed signal in the background and measures subsequent completed bars. The scanner also runs without a browser during the observation window.
 
 Before relying on the signals, record timestamped setups prospectively over multiple sessions. Measure the next executable price, target-before-stop rate, net result after costs, maximum drawdown and missed quotes. Count ambiguous stop/target bars conservatively and separate BUY and SELL results. Freeze parameters before testing on later sessions. No broker connection or trade is required.

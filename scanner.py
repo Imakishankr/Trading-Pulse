@@ -1,10 +1,14 @@
-"""Owner-only NSE scan. One shared batch on demand, no broker access."""
+"""Shared NSE scan and paper outcome observer. No broker access."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from functools import lru_cache
+from contextlib import closing
 from threading import Lock, Thread
 import math
 import secrets
+import sqlite3
+import logging
+import tracker
 import time
 
 from indicators import evaluate, IST
@@ -130,23 +134,103 @@ _generation = secrets.token_hex(8)
 _done = 0
 _busy = False
 _next = 0
+_ledger = None
+_report = None
+_serial = 0
+
+
+def session(now):
+    dt = datetime.fromtimestamp(now, IST)
+    return regular_day(dt.date()) and 555 <= dt.hour*60+dt.minute < 930
+
+
+def fresh(r, now):
+    return bool(r.get('stamp') and not r['cached'] and 0 <= now-r['stamp'] <= 30
+                and now//60 == r['stamp']//60)
+
+
+def publish(db, now):
+    global _report, _serial
+    with db:
+        tracker.expire(db, now)
+        data = tracker.report(db)
+    with _lock:
+        _report = dict(data, updated=now)
+        _serial += 1
+
+
+def unavailable():
+    global _report, _serial
+    logging.exception('Paper outcome ledger unavailable')
+    with _lock:
+        _report = None
+        _serial += 1
+
+
+def start_tracker(folder):
+    global _ledger
+    _ledger = folder/'outcomes.sqlite3'
+    def observe():
+        while True:
+            try:
+                if _report is None:
+                    tracker.initialize(_ledger)
+                    with closing(sqlite3.connect(_ledger)) as db:
+                        publish(db, int(time.time()))
+                now = int(time.time())
+                dt = datetime.fromtimestamp(now, IST)
+                clock = tracker.local_minute(now)
+                pending = (_report or {}).get('stats',{}).get('All',{}).get('Pending',0)
+                if regular_day(dt.date()) and (576 <= clock < 930 or pending and 930 <= clock < 960):
+                    snapshot()
+                elif pending and clock >= 960 and not _busy:
+                    with closing(sqlite3.connect(_ledger)) as db:
+                        publish(db, now)
+            except Exception:
+                unavailable()
+            time.sleep(5)
+    Thread(target=observe, daemon=True).start()
 
 
 def batch():
     global _busy, _next, _done
+    db = None
     try:
+        if _ledger is not None:
+            db = sqlite3.connect(_ledger)
+            with db:
+                tracker.expire(db, int(time.time()))
         with ThreadPoolExecutor(max_workers=3) as pool:
             jobs = {pool.submit(public_quote, s+'.NS'): s for s in SYMBOLS}
             for job in as_completed(jobs):
                 symbol = jobs[job]
                 try:
-                    result = analyze(job.result())
+                    quote = job.result()
+                    result = analyze(quote)
                 except Exception:
                     result = {}
+                if db is not None and result:
+                    now = int(time.time())
+                    try:
+                        with db:
+                            tracker.settle(db, symbol, quote, now)
+                            if not session(now) or not fresh(result,now):
+                                result['mover'] = dict(side='WAIT',reason='Need a fresh quote in the current minute')
+                            elif result['mover']['side'] != 'WAIT':
+                                tracker.record(db,symbol,result['mover'],now)
+                    except Exception:
+                        result['mover'] = dict(side='WAIT',reason='Tracking unavailable')
+                        unavailable()
                 with _lock:
                     _done += 1
                     _rows[symbol] = dict(symbol=symbol, **result)
+        if db is not None:
+            publish(db, int(time.time()))
+    except Exception:
+        unavailable()
     finally:
+        if db is not None:
+            db.close()
         with _lock:
             _busy = False
             _next = time.monotonic() + 30
@@ -155,8 +239,7 @@ def batch():
 def snapshot():
     global _busy, _done, _generation
     now = int(time.time())
-    dt = datetime.fromtimestamp(now, IST)
-    session = regular_day(dt.date()) and 555 <= dt.hour*60+dt.minute < 930
+    trading = session(now)
     with _lock:
         if not _busy and time.monotonic() >= _next:
             _busy = True
@@ -165,13 +248,14 @@ def snapshot():
             Thread(target=batch, daemon=True).start()
         rows = [r.copy() for r in _rows.values()]
         busy, done, generation = _busy, _done, _generation
+        report, serial = _report, _serial
     for r in rows:
-        r['recent'] = bool(session and r.get('stamp') and not r['cached'] and -2 <= now-r['stamp'] <= 30)
+        r['recent'] = bool(trading and r.get('stamp') and not r['cached'] and 0 <= now-r['stamp'] <= 30)
         r['score'] = r.get('strength', 0) if r['recent'] else 0
         if not r['recent'] or now//60 != r['stamp']//60:
             r['mover'] = dict(side='WAIT', reason='Need a fresh quote in the current minute')
     rows.sort(key=lambda r: (-r['score'], -int(r['recent']), r['symbol']))
     # A completion replaces one row. Freshness can also change between completions.
     fresh=','.join(r['symbol'] for r in rows if r['recent'])
-    version=f'{generation}-{done}-{now//60}-{fresh}'
-    return dict(now=now, done=done, busy=busy, total=len(SYMBOLS), rows=rows,version=version)
+    version=f'{generation}-{done}-{now//60}-{fresh}-{serial}'
+    return dict(now=now, done=done, busy=busy, total=len(SYMBOLS), rows=rows,version=version,tracker=report)

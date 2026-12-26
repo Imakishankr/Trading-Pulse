@@ -82,6 +82,19 @@ summary{cursor:pointer;padding:13px 0;line-height:1.6}details{border-top:1px sol
 <article class=card id=scanBreadth><strong id=regime></strong><button type=button class="compact subtle" id=showPicks>Shortlist</button>
 <p id=breadthDetail class=muted></p><div id=leaders></div>
 </article>
+<section class=card id=outcomePanel>
+<div class=flex><h3>Prediction performance · Paper</h3>
+<select id=outcomeSide aria-label="Performance direction"><option value=All>Both sides</option><option>BUY</option><option>SELL</option></select></div>
+<p id=outcomeStatus class=muted>Waiting for the tracker…</p>
+<div id=outcomeStats></div>
+<p class=muted id=outcomeCoverage></p>
+<details><summary>Recent signals · Entry, stop, target and result</summary>
+<p>Latest 100 across both sides · IST · One simulated share per signal. Tap a row for reference levels.</p>
+<div id=outcomeRows></div></details>
+<details><summary>How performance is measured</summary>
+<p>Fast movers only. Each symbol and side counts once per minute. Entry uses the next minute’s open inside the stop and target. Follow up to 15 closed minutes, ending by 15:30 IST. Stop gaps use the opening price. Targets are capped at the target price.</p>
+<p>Target rate and net win rate use all priced exits including timed exits. Net wins require positive profit after illustrative costs of 5 basis points per side. Ambiguous bars touch both levels in unknown order. These and other unpriced results do not enter profit or rates. Signals can overlap. This is a simulation, separate from account returns and the research cost controls.</p></details>
+</section>
 <details class=card id=researchPanel><summary>Signal research · View forward results and costs</summary>
 <div class=flex><h3>Signal research · NSE</h3><strong class=warn>No trade · observation only</strong></div>
 <p id=researchStatus role=status>Waiting for server…</p>

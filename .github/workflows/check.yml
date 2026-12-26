@@ -19,6 +19,7 @@ jobs:
           bash -n upgrade.sh
           python test_dashboard.py
           python test_scanner.py
+          python test_tracker.py
           python test_research.py
           python test_portal.py
           python test_market.py

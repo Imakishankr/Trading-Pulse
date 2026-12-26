@@ -287,6 +287,7 @@ class Web(Handler):
                     scan['version']+='-'+observer['serial']
                 if scan.get('version') and self.headers.get('X-Pulse-Scan')==scan['version']:
                     scan.pop('rows')
+                    scan.pop('tracker',None)
                 else:
                     scan['research']=observer
                 return self.reply(200,json.dumps(scan,allow_nan=False,separators=(',',':')).encode())
@@ -581,6 +582,7 @@ async def run():
             last_cycle=time.monotonic()
             await asyncio.sleep(6)
 if __name__=='__main__':
+    scanner.start_tracker(statefile.parent)
     server=ThreadingHTTPServer(('127.0.0.1',8770),Web)
     threading.Thread(target=feed_health.run,args=(statefile.parent,),daemon=True).start()
     threading.Thread(target=research.run,args=(statefile.parent,),daemon=True).start()
