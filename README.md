@@ -1,5 +1,7 @@
 # Trading Pulse
 
+[Adaptive paper filter and market notices](docs/adaptive-filter.md) · See how prior results can turn weak Fast Movers into WAIT, compare withheld outcomes and read scheduled NSE notices.
+
 [Prediction performance](docs/prediction-performance.md) · Audit fast-mover BUY and SELL signals, target and stop hits, net win rate and simulated profit after costs.
 
 [Fast movers guide](docs/fast-movers.md) · Screen NIFTY 50 moves, inspect BUY, SELL or WAIT reasons, and review paper entry, stop and target levels.

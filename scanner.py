@@ -149,11 +149,13 @@ def fresh(r, now):
                 and now//60 == r['stamp']//60)
 
 
-def publish(db, now):
+def publish(db, now, model=None):
     global _report, _serial
     with db:
         tracker.expire(db, now)
         data = tracker.report(db)
+        data['model'] = model or tracker.learn(db,now)
+        data['comparison'] = tracker.comparison(db)
     with _lock:
         _report = dict(data, updated=now)
         _serial += 1
@@ -200,6 +202,7 @@ def batch():
             db = sqlite3.connect(_ledger)
             with db:
                 tracker.expire(db, int(time.time()))
+                model = tracker.learn(db,int(time.time()))
         with ThreadPoolExecutor(max_workers=3) as pool:
             jobs = {pool.submit(public_quote, s+'.NS'): s for s in SYMBOLS}
             for job in as_completed(jobs):
@@ -217,7 +220,7 @@ def batch():
                             if not session(now) or not fresh(result,now):
                                 result['mover'] = dict(side='WAIT',reason='Need a fresh quote in the current minute')
                             elif result['mover']['side'] != 'WAIT':
-                                tracker.record(db,symbol,result['mover'],now)
+                                result['mover'] = tracker.screen(db,symbol,result['mover'],now,model)
                     except Exception:
                         result['mover'] = dict(side='WAIT',reason='Tracking unavailable')
                         unavailable()
@@ -225,7 +228,7 @@ def batch():
                     _done += 1
                     _rows[symbol] = dict(symbol=symbol, **result)
         if db is not None:
-            publish(db, int(time.time()))
+            publish(db, int(time.time()),model)
     except Exception:
         unavailable()
     finally:

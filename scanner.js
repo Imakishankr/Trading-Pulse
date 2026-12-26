@@ -156,7 +156,7 @@
    add.disabled=false
   }
   if(!window.rights||rights.includes('watchlists'))actions.append(add)
-  if((!window.rights||rights.includes('paper'))&&r.recent&&r.direction===1&&r.score){
+  if((!window.rights||rights.includes('paper'))&&r.recent&&!m.withheld&&r.direction===1&&r.score){
    const paper=node('button','Paper review')
    paper.onclick=()=>{if(active()&&r.stamp+30>=received+(performance.now()-loaded)/1000)review(r.symbol);else poll()}
    actions.append(paper)
@@ -296,17 +296,38 @@
   }
   performancePanel()
  }
+ function learning(data){
+  const box=el('learningRows'),compare=el('learningCompare')
+  box.replaceChildren();compare.replaceChildren()
+  const groups=Object.entries(data?.model||{})
+  const blocked=groups.filter(([,v])=>v.decision==='Withheld').length
+  el('learningStatus').textContent=!groups.length?'Learning history unavailable':
+   'Prior 90 calendar days · '+blocked+' of 4 groups withheld · Learning keeps the base rules active'
+  for(const [key,v] of groups){
+   const card=node('div')
+   card.append(node('strong',key+' · '+v.decision,v.decision==='Withheld'?'warn':''),
+    node('small',v.samples+'/'+v.total+' priced · '+v.days+' sessions'),
+    node('small',v.samples?v.wins+' net wins · Mean '+v.mean+' bps':'No priced history yet'))
+   box.append(card)
+  }
+  for(const r of data?.comparison||[]){
+   compare.append(node('p',r.side+' · '+r.group+' · '+r.priced+'/'+r.total+' priced · '+
+    (r.priced?(100*r.wins/r.priced).toFixed(1)+'% net wins · ₹'+(r.net/100).toFixed(2):'Awaiting results')))
+  }
+  if(!compare.childElementCount)compare.textContent='No decisions recorded since activation.'
+ }
  let ledger
  function outcomes(data){
   if(data&&ledger&&data.updated===ledger.updated&&el('outcomeSide').value===el('outcomePanel').dataset.side)return
   ledger=data
+  learning(data)
   const side=el('outcomeSide').value,stats=el('outcomeStats'),history=el('outcomeRows')
   el('outcomePanel').dataset.side=side
   stats.replaceChildren();history.replaceChildren()
   el('outcomeCoverage').textContent=''
   const s=data?.stats?.[side]
   el('outcomeStatus').textContent=!data?'Tracker unavailable · results withheld':
-   'Since tracking started · '+date(data.updated)+' IST · '+(s?s.total+' signals · '+s.priced+' priced':'No signals yet')
+   'All raw setups including withheld · '+date(data.updated)+' IST · '+(s?s.total+' signals · '+s.priced+' priced':'No signals yet')
   if(!s)return
   const price=n=>finite(n)?'₹'+(n/100).toFixed(2):'—'
   const rate=n=>s.priced?(100*n/s.priced).toFixed(1)+'%':'—'
@@ -317,10 +338,10 @@
   }
   el('outcomeCoverage').textContent=(s.priced?'Gross '+price(s.gross)+' · Costs '+price(s.cost)+' · '+s.wins+' net wins · ':'')+
    ['Pending','Ambiguous','Missing','No fill','Too late'].map(k=>k+' '+(s[k]||0)).join(' · ')
-  for(const [symbol,d,t,state,ref,stop,target,entry,exit,net,bar] of data.records){
+  for(const [symbol,d,t,state,ref,stop,target,entry,exit,net,bar,decision] of data.records){
    if(side!=='All'&&side!==d)continue
    const item=node('details')
-   item.append(node('summary',date(t)+' · '+symbol+' '+d+' · '+state+' · '+price(net)),
+   item.append(node('summary',date(t)+' · '+symbol+' '+d+' · '+(decision||'Before filter')+' · '+state+' · '+price(net)),
     node('p','Reference '+price(ref)+' · Entry '+price(entry)+' · Stop '+price(stop)+' · Target '+price(target)+
      ' · Exit '+price(exit)+(bar?' · Outcome bar '+date(bar)+' IST':'')))
    history.append(item)

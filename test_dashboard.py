@@ -10,6 +10,14 @@ assert not schedule(fri+timedelta(days=1))['inside']
 assert schedule(fri-timedelta(seconds=1))['inside']
 assert schedule(fri.replace(hour=9,minute=15))['inside']
 assert not schedule(fri.replace(hour=9,minute=14))['inside']
+def notice(month,day):
+    return ' '.join(schedule(datetime(2027,month,day,10,tzinfo=IST))['notices'])
+assert 'Republic Day' in ' '.join(schedule(fri.replace(day=26))['notices'])
+assert 'Market closed' in notice(1,26) and 'Holiday today' in notice(1,26)
+assert '27 Jan, 09:15 IST' in notice(1,26)
+assert 'Regular session scheduled' in notice(1,27)
+assert 'Upcoming · RBI' in notice(1,27) and 'Scheduled now · RBI' in notice(2,5)
+assert 'RBI' not in notice(2,6) and 'Muhurat' in notice(10,29)
 now=int(fri.timestamp())
 def sample(value,age=0):return dict(price=value,previous=100,stamp=now-age)
 data=dict(zip(d.SYMBOLS[-6:],[sample(99),sample(101),sample(100),sample(107,181),sample(102,180),dict(sample(50),failed=True)]))

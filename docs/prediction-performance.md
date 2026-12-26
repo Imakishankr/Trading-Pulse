@@ -1,5 +1,7 @@
 # Prediction performance · Paper only
 
+The [adaptive filter](adaptive-filter.md) keeps scoring withheld setups. Totals include these raw forecasts. Expand **Shown vs withheld** for separate forward results since filter activation. Older records remain in the baseline only.
+
 Open **Scanner → Prediction performance**. Choose **Both sides**, **BUY** or **SELL**. The totals cover the full local history. Expand **Recent signals** for the latest 100 across both sides, then select a row to see the original reference, stop, target, simulated entry, exit and the start of the outcome candle in IST.
 
 This is a shared [Fast movers](fast-movers.md) record available to users with scanner permission. It has no broker connection, places no orders and reads no user positions. It does not measure the research shortlist, manual tickets or real account returns.

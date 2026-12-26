@@ -11,6 +11,9 @@ CREATE TABLE IF NOT EXISTS signals(
  PRIMARY KEY(symbol,side,minute));
 CREATE INDEX IF NOT EXISTS pending ON signals(state,symbol);
 CREATE INDEX IF NOT EXISTS timeline ON signals(minute DESC);
+CREATE TABLE IF NOT EXISTS decisions(
+ symbol TEXT, side TEXT, minute INTEGER, decision TEXT, samples INTEGER,
+ wins INTEGER, days INTEGER, mean_bps REAL, PRIMARY KEY(symbol,side,minute));
 """
 
 
@@ -21,6 +24,64 @@ def initialize(path):
 
 def local_minute(stamp):
     return (stamp // 60 + 330) % 1440
+
+
+def cohort(side, stamp):
+    return side + (' early' if local_minute(stamp) < 725 else ' late')
+
+
+def learn(db, now):
+    """Only prior dates. One observation per symbol, direction, period and day."""
+    today = now//60 - local_minute(now)
+    groups = {s+' '+p: {} for s in ('BUY','SELL') for p in ('early','late')}
+    for symbol,side,minute,entry,net in db.execute("""
+        SELECT symbol,side,minute,entry,net FROM signals
+        WHERE minute>=? AND minute<? ORDER BY minute,symbol""",(today-90*1440,today)):
+        day = (minute+330)//1440
+        value = 10000*net/entry if entry and net is not None else None
+        groups[cohort(side,minute*60)].setdefault((day,symbol),value)
+    result = {}
+    for key,group in groups.items():
+        priced = [(day,v) for (day,_),v in group.items() if v is not None]
+        days = sorted({day for day,_ in priced})
+        n = len(priced)
+        wins = sum(v>0 for _,v in priced)
+        avg = sum(v for _,v in priced)/n if n else None
+        decision = 'Learning'
+        if n>=60 and len(days)>=10 and n>=.8*len(group):
+            # Wilson upper bound is a conservative screen, not a forecast.
+            p, z = wins/n, 1.96
+            upper = (p+z*z/(2*n)+z*math.sqrt((p*(1-p)+z*z/(4*n))/n))/(1+z*z/n)
+            mid = days[len(days)//2]
+            losses = all(sum(v for d,v in priced if (d<mid)==first)<0
+                         for first in (True,False))
+            decision = 'Withheld' if upper<.5 and losses else 'Pass'
+        result[key] = dict(decision=decision,samples=n,wins=wins,days=len(days),
+                           total=len(group),mean=round(avg,2) if n else None)
+    return result
+
+
+def screen(db, symbol, mover, now, model):
+    # Keep the raw forecast for counterfactual scoring, even if withheld.
+    record(db,symbol,mover,now)
+    key = cohort(mover['side'],now)
+    rule = model[key]
+    identity = symbol,mover['side'],now//60
+    db.execute('INSERT OR IGNORE INTO decisions VALUES (?,?,?,?,?,?,?,?)',
+               (*identity,rule['decision'],rule['samples'],rule['wins'],rule['days'],rule['mean']))
+    decision,n,wins = db.execute("""SELECT decision,samples,wins FROM decisions
+        WHERE symbol=? AND side=? AND minute=?""",identity).fetchone()
+    if decision=='Withheld':
+        return dict(side='WAIT', withheld=True, reason=f'{key} withheld · {wins}/{n} prior net wins and losses in both periods')
+    return mover
+
+
+def comparison(db):
+    return [dict(side=side,group=group,total=count,priced=priced,wins=wins or 0,net=net)
+            for side,group,count,priced,wins,net in db.execute("""
+        SELECT side, CASE WHEN decision='Withheld' THEN 'Withheld' ELSE 'Shown' END,
+        count(*),count(net),sum(net>0),sum(net) FROM decisions
+        JOIN signals USING(symbol,side,minute) GROUP BY 1,2 ORDER BY 1,2""")]
 
 
 def record(db, symbol, mover, now):
@@ -120,6 +181,7 @@ def report(db):
                 item['cost'] += cost
                 item['net'] += net
     records = db.execute("""SELECT symbol,side,seen,state,reference,stop,target,entry,exit,net,
-        CASE WHEN exit IS NOT NULL OR state='Ambiguous' THEN (cursor-1)*60 END
-        FROM signals ORDER BY minute DESC,seen DESC,symbol,side LIMIT 100""").fetchall()
+        CASE WHEN exit IS NOT NULL OR state='Ambiguous' THEN (cursor-1)*60 END,decision
+        FROM signals LEFT JOIN decisions USING(symbol,side,minute)
+        ORDER BY minute DESC,seen DESC,symbol,side LIMIT 100""").fetchall()
     return dict(stats=stats,records=records)

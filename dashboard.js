@@ -84,6 +84,7 @@ function tick(){
  $('localTime').textContent=d.toLocaleString('en-GB',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).toUpperCase()+' IST'
  if(!data)return
  const left=Math.max(0,data.schedule.until-t)
+ if(!left&&$('marketNotices'))$('marketNotices').hidden=true
  $('session').textContent=left?(data.schedule.inside?'Scheduled close in ':'Next scheduled open in ')+[Math.floor(left/3600),Math.floor(left%3600/60),left%60].map(pad).join(':'):'Updating schedule…'
 }
 const paint=['var(--mint)','var(--blue)','var(--gold)']
@@ -141,6 +142,14 @@ function plot(){
 }
 function render(){
  const d=data
+ const notices=$('marketNotices'),lines=d.schedule.notices||[]
+ if(notices){
+  if(notices.dataset.key!==JSON.stringify(lines)){
+   notices.dataset.key=JSON.stringify(lines)
+   notices.replaceChildren(...lines.map((line,i)=>node(i?'span':'strong',line)))
+  }
+  notices.hidden=!lines.length
+ }
  tick();benchmarks();plot()
  $('feed').textContent=d.loading?'Updating · '+d.loaded+'/'+d.sources:'Last scan '+ts(d.finished)+' IST'+(d.failures?' · '+d.failures+' failed':'')
  if(!viewer)$('build').textContent='Pulse v'+d.version
@@ -245,7 +254,7 @@ async function load(){
   if(!Array.isArray(d.indices))throw Error()
   qualityPanel(d.quality)
   offset=d.now-Math.floor(Date.now()/1000);data=d;feedError=false;render()
- }catch{qualityPanel(null);feedError=true;$('feed').textContent='Feed unavailable'}
+ }catch{qualityPanel(null);feedError=true;$('feed').textContent='Feed unavailable';if($('marketNotices'))$('marketNotices').hidden=true}
  finally{busy=false;connection(viewer?!feedError:connected);timer=setTimeout(load,data?.loading?2000:15000)}
 }
 $('focus').onclick=()=>{multiple=false;benchmarksIfReady()}

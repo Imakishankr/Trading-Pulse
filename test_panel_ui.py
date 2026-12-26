@@ -17,7 +17,7 @@ html=html.replace('<script src="/scanner.js"></script>', '<script>'+read('scanne
 fixture="""<script>
 const orig=window.fetch
 const row={name:'Index',price:103,previous:100,pct:3,stamp:10000,points:[[9500,101],[9600,99],[10000,103]]}
-window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({quality:{status:'Outside regular session',rows:['NSE:TCS','BSE:TCS'].map(instrument=>({instrument,day:'2026-12-24',slots:2,full:false,median:14,p95:900,stale:1,errors:0,failures:0,missing:3,expected:375,minuteBars:1819,actions:4,raw:244,adjusted:244,last:'stale',sampled:10000}))},context:{score:60,label:'Positive',count:20,sectors:[{name:'IT',change:3,spread:1}]},indices:[row,{...row,name:'Bank'},{...row,name:'Sensex'}],sectors:Array(6).fill(row),now:10000,finished:10000,schedule:{inside:true,until:12000},version:'test',sources:28,loaded:28,failures:0,advancing:1,declining:0,unchanged:0,total:20,symbols:['TCS'],gainers:[{...row,name:'TCS'}],losers:[],uptime:50})}:orig(p)
+window.fetch=async p=>p==='/overview'?{ok:true,json:async()=>({quality:{status:'Outside regular session',rows:['NSE:TCS','BSE:TCS'].map(instrument=>({instrument,day:'2026-12-24',slots:2,full:false,median:14,p95:900,stale:1,errors:0,failures:0,missing:3,expected:375,minuteBars:1819,actions:4,raw:244,adjusted:244,last:'stale',sampled:10000}))},context:{score:60,label:'Positive',count:20,sectors:[{name:'IT',change:3,spread:1}]},indices:[row,{...row,name:'Bank'},{...row,name:'Sensex'}],sectors:Array(6).fill(row),now:10000,finished:10000,schedule:{inside:true,until:12000,notices:['Scheduled session','Next holiday · Republic Day','Upcoming · RBI']},version:'test',sources:28,loaded:28,failures:0,advancing:1,declining:0,unchanged:0,total:20,symbols:['TCS'],gainers:[{...row,name:'TCS'}],losers:[],uptime:50})}:orig(p)
 </script>"""
 html=html.replace('<script src="/dashboard.js"></script>',fixture+'<script>'+read('dashboard.js')+'</script>')
 html+="""<script>
@@ -107,6 +107,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
         page.click('#monitor summary')
         assert 'tester' in page.inner_text('#activityRows')
         page.click('#closeUsers')
+        assert 'Republic Day' in page.inner_text('#marketNotices')
         assert 'Positive' in page.locator('#mood').text_content()
         assert 'IT' in page.locator('#relative').text_content()
         page.evaluate("window.fetch=window.realFetch")
@@ -114,7 +115,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
          const old=window.fetch
          window.fetch=async(p,options)=>{
           if(p==='/scanner')return {ok:true,json:async()=>({now:10000,total:50,done:1,
-           tracker:{updated:10000,stats:{All:{total:3,priced:2,wins:1,Target:1,Stop:1,Ambiguous:1,net:80,gross:100,cost:20}},
+           tracker:{updated:10000,model:{'BUY early':{samples:60,total:62,days:12,decision:'Withheld',wins:11,mean:-14}},comparison:[{side:'BUY',group:'Withheld',total:3,priced:2,wins:1,net:80}],stats:{All:{total:3,priced:2,wins:1,Target:1,Stop:1,Ambiguous:1,net:80,gross:100,cost:20}},
             records:[['TEST','BUY',9990,'Target',10000,9900,10200,10000,10200,190,10200]]},
            research:{stamp:9990,regime:'Rising',ready:45,breadth:.7,picks:[{symbol:'TEST',group:'Banks',price:100,votes:7,moves:[1,2,3],daily:5,spread:.3,volume:2,support:96,resistance:99}],
            records:[['TEST',9990,'priced',100,100.15]],grouped:[[[100,100.15]]],checks:1,sessions:1},rows:[
@@ -126,9 +127,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d, sync_playwrig
          location.hash='scanner'
         }""")
         page.wait_for_selector('.scanStock',timeout=3000)
+        assert 'BUY early · Withheld' in page.inner_text('#learningRows')
+        assert '50.0% net wins' in page.locator('#learningCompare').text_content()
         assert '50.0%' in page.inner_text('#outcomeStats') and '₹0.80' in page.inner_text('#outcomeStats')
         assert 'Ambiguous 1' in page.inner_text('#outcomeCoverage')
-        page.click('#outcomePanel > details:first-of-type > summary')
+        page.click('#outcomePanel > details:has(#outcomeRows) > summary')
         assert 'TEST BUY' in page.inner_text('#outcomeRows')
         page.select_option('#outcomeSide',value='SELL')
         assert 'No signals' in page.inner_text('#outcomeStatus')

@@ -10,7 +10,7 @@ import threading
 import time
 
 from intelligence import market_context
-from market import regular_day, IST, public_quote, positive
+from market import HOLIDAYS, regular_day, IST, public_quote, positive
 
 BENCHMARKS = {'NIFTY 50': '^NSEI', 'NIFTY Bank': '^NSEBANK', 'SENSEX': '^BSESN'}
 SECTORS = {'IT': '^CNXIT', 'Auto': '^CNXAUTO', 'Pharma': '^CNXPHARMA',
@@ -25,6 +25,33 @@ busy = False
 last_start = last_finish = 0
 
 
+HOLIDAY_NAMES = {
+    '2026-12-25':'Christmas', '2027-01-26':'Republic Day', '2027-03-10':'Id-Ul-Fitr',
+    '2027-03-22':'Holi', '2027-03-26':'Good Friday', '2027-04-14':'Ambedkar Jayanti',
+    '2027-04-15':'Ram Navami', '2027-04-19':'Mahavir Jayanti', '2027-05-17':'Bakri Id',
+    '2027-06-16':'Muharram', '2027-10-29':'Diwali · check Muhurat timings separately'}
+# Inclusive IST dates. Only verified scheduled notices, never trading inputs.
+EVENTS = [('2027-02-03','2027-02-05','RBI monetary policy meeting')]
+
+
+def notices(now, inside, boundary):
+    today = now.date().isoformat()
+    status = 'Regular session scheduled' if inside else 'Market closed · regular session'
+    when = 'Closes' if inside else 'Next scheduled open'
+    lines = [f'{status} · {when} {boundary:%a %d %b, %H:%M} IST']
+    if boundary.year > 2027:
+        lines = ['Calendar needs updating · confirm trading hours with NSE']
+    holiday = min((d for d in HOLIDAYS if d >= today),default=None)
+    if holiday:
+        prefix = 'Holiday today' if holiday == today else 'Next holiday'
+        lines.append(f'{prefix} · {holiday} · {HOLIDAY_NAMES.get(holiday,"NSE cash market")}')
+    for start,end,title in EVENTS:
+        if today <= end and start <= (now+timedelta(days=45)).date().isoformat():
+            lines.append(('Upcoming' if today<start else 'Scheduled now')+
+                         f' · {title} · {start} to {end}')
+    return lines
+
+
 def schedule(now):
     """Regular weekday hours only. No exchange-open assertion."""
     opening = now.replace(hour=9, minute=15, second=0, microsecond=0)
@@ -35,7 +62,8 @@ def schedule(now):
             opening += timedelta(days=1)
         while not regular_day(opening.date()):
             opening += timedelta(days=1)
-    return {'inside': inside, 'until': int((closing if inside else opening).timestamp())}
+    boundary = closing if inside else opening
+    return dict(inside=inside, until=int(boundary.timestamp()), notices=notices(now,inside,boundary))
 
 
 def index_data(symbol, result, now):
