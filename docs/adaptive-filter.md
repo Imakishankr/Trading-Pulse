@@ -27,3 +27,9 @@ The dashboard uses the server's IST clock and the regular NSE cash calendar. It 
 The [2027 NSE circular](https://nsearchives.nseindia.com/content/circulars/CMTR78111.pdf) lists the holiday dates and a separate Muhurat session. Confirm special hours directly with the exchange. The [RBI schedule](https://www.rbi.org.in/Scripts/FS_PressRelease.aspx?prid=62422) supplies the February 2027 policy meeting. Maintain the holiday dates in `market.py`, labels and verified event ranges in `dashboard.py`, and update the calendar before 2028.
 
 Run `python test_tracker.py`, `python test_dashboard.py` and `python test_panel_ui.py` with the project test dependencies. These use synthetic observations, calendar boundaries and browser fixtures.
+
+## Deployment verification
+
+Build `75856ec` passed 17 local suites, an isolated login and quote preflight and nine staged Ubuntu suites. The guarded deployment verified checksums for the application archive and three SQLite backups. The installed runtime files matched the staged build. The private ledger passed schema, permission and integrity checks. Separate processes exercised the installed learning and calendar code with synthetic data. Desktop and HTTPS routes required authentication for private endpoints.
+
+The deployment check took place outside regular hours. The banner returned a market closure, next scheduled opening, holiday and forthcoming policy meeting. No live order was placed. Performance improvements have not been established on future sessions.
