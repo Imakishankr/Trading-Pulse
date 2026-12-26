@@ -1,6 +1,7 @@
 """Owner-only NSE scan. One shared batch on demand, no broker access."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
+from functools import lru_cache
 from threading import Lock, Thread
 import math
 import secrets
@@ -19,6 +20,7 @@ TITAN TRENT ULTRACEMCO""".split()
 RULES = ('ema', 'rsi', 'macd', 'vwap')
 
 
+@lru_cache(maxsize=512)
 def minute(label):
     h, m = map(int, label.split(':'))
     return h * 60 + m
@@ -49,16 +51,21 @@ def momentum(row, bars, end, one):
         return dict(wait, reason='No close beyond the 20-minute range')
     if row['ratio'] < 2:
         return dict(wait, reason='Volume below 2× the prior average')
+    if sum(sign*(b[4]-a[4]) > 0 for a,b in zip(window[-4:],window[-3:])) < 2:
+        return dict(wait, reason='Isolated spike · need two supporting closes in three')
     if any(one['votes'].get(k) != sign for k in ('ema', 'vwap')):
         return dict(wait, reason='EMA and VWAP do not confirm')
+    if end >= 725 and not row['ready']:
+        return dict(wait, reason='Longer scan missing candles or volume')
     if row['ready'] and row['direction'] != sign:
         return dict(wait, reason='Longer scan does not confirm')
     if sign*(price-level) <= 0 or abs(price-close) > atr*.5:
         return dict(wait, reason='Quote reversed or moved too far')
     # Stop beyond the broken level, with at least one ATR of room.
     risk = max(atr, sign*(close-level) + .25*atr)
-    stop = round(close-sign*risk, 2)
     entry = round(close, 2)
+    risk = math.ceil(risk*100-1e-9)/100
+    stop = round(entry-sign*risk, 2)
     target = round(entry+2*(entry-stop), 2)
     if risk > 2*atr or min(entry, stop, target) <= 0 or entry == stop:
         return dict(wait, reason='Excessive extension or invalid risk levels')
@@ -70,7 +77,7 @@ def momentum(row, bars, end, one):
 def analyze(q):
     dt = datetime.fromtimestamp(q['stamp'], IST)
     end = min(930, dt.hour * 60 + dt.minute)
-    bars = {minute(b[0]): b for b in q['minutes'] if 555 <= minute(b[0]) < end}
+    bars = {t: b for b in q['minutes'] if 555 <= (t := minute(b[0])) < end}
     ordered = [bars[i] for i in sorted(bars)]
     one = evaluate(dict(stamp=q['stamp'], minutes=ordered))
     buckets = []
@@ -149,6 +156,7 @@ def snapshot():
     global _busy, _done, _generation
     now = int(time.time())
     dt = datetime.fromtimestamp(now, IST)
+    session = regular_day(dt.date()) and 555 <= dt.hour*60+dt.minute < 930
     with _lock:
         if not _busy and time.monotonic() >= _next:
             _busy = True
@@ -158,8 +166,7 @@ def snapshot():
         rows = [r.copy() for r in _rows.values()]
         busy, done, generation = _busy, _done, _generation
     for r in rows:
-        r['recent'] = bool(r.get('stamp') and not r['cached'] and -2 <= now-r['stamp'] <= 30
-                           and regular_day(dt.date()) and '09:15' <= dt.strftime('%H:%M') < '15:30')
+        r['recent'] = bool(session and r.get('stamp') and not r['cached'] and -2 <= now-r['stamp'] <= 30)
         r['score'] = r.get('strength', 0) if r['recent'] else 0
         if not r['recent'] or now//60 != r['stamp']//60:
             r['mover'] = dict(side='WAIT', reason='Need a fresh quote in the current minute')

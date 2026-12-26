@@ -134,6 +134,7 @@
   }
   const stock=cell(toggle),m=mover(r)
   stock.append(node('small',m.side+(finite(m.speed)?' · '+m.speed.toFixed(2)+' ATR':''),m.side==='WAIT'?'muted':m.side==='BUY'?'up':'down'))
+  if(m.side!=='WAIT')stock.append(node('small','Stop '+cash(m.stop)))
   cell(cash(r.price),'numeric')
   cell(finite(r.change)?(r.change>0?'+':'')+r.change.toFixed(2)+'%':'—','numeric '+shade(r.change))
   const status=!r.stamp?'Unavailable':r.cached?'Cached':!r.recent?'Delayed / closed':!r.ready&&minuteIST(received)<725?'Warming up':trend(r)

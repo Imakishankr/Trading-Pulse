@@ -59,6 +59,16 @@ for sign in (1,-1):
     assert not result['ready'] and m['side']==('BUY' if sign==1 else 'SELL'), m
     assert sign*(m['entry']-m['stop'])>0 and abs(m['target']-m['entry']-2*sign*m['risk'])<1e-6
     assert s.analyze(dict(fast,price=100))['mover']['side']=='WAIT'
+    assert m['risk'] >= m['atr']
+    spike=fast_quote(sign)
+    for i in (18,19):
+        spike['minutes'][i][1:5]=spike['minutes'][17][1:5]
+    assert 'Isolated spike' in s.analyze(spike)['mover']['reason']
+    late=fast_quote(sign)
+    late['stamp']+=149*60
+    for i,b in enumerate(late['minutes']):
+        b[0]=(start+timedelta(minutes=149+i)).strftime('%H:%M')
+    assert 'missing candles' in s.analyze(late)['mover']['reason']
     fast['minutes'].append(['09:36',20,22,18,19,300000])
     assert s.analyze(fast)['mover']==m
     fast['minutes'][20][5]=199

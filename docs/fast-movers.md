@@ -12,7 +12,7 @@ Suppose the previous 20-minute high was â‚¹100, the latest completed close was â
 
 - Use completed 1-minute bars only. Require 21 consecutive minutes with positive volume and consistent high/low values. Earliest possible setup is 09:36 IST.
 - Divide the absolute three-minute close change by Wilder ATR(14). Require at least 1.5 ATR, a close beyond the prior 20 highs or lows, and last-minute volume at least twice the prior 20-minute mean.
-- Require EMA 9/21 and session VWAP votes in the same direction. Once the slower scanner has sufficient data, also require its 1-minute and 5-minute direction to agree.
+- At least two of the last three close-to-close moves must support the signal. Require EMA 9/21 and session VWAP votes in the same direction. From 12:05 IST the slower scanner must be complete and its 1-minute and 5-minute direction must agree.
 - Reject a quote back inside the range or more than 0.5 ATR from the close. Keep the stop at least 1 ATR from the close and at least 0.25 ATR beyond the broken level. Reject risk above 2 ATR. Round the reference prices to paise and project a target two risk units away.
 - Withhold levels outside market hours, on unavailable or fallback quotes, after 30 seconds or at the next minute boundary. Refreshing the page cannot make a delayed feed current.
 
