@@ -26,3 +26,9 @@ Feeds are polled in separate background workers. Opening more dashboards does no
 These are heuristic event tags, not a sentiment model or a prediction of direction. Wording, publication delays and feed omissions can cause false matches or missed news. Compare future priced counts, win rates and net results before judging impact. The news panel is limited to the authenticated dashboard. Private account data is never sent to publishers by the feed workers.
 
 Run `python test_news.py`, `python test_tracker.py` and `python test_panel_ui.py` with the project dependencies for synthetic event, accounting and display checks.
+
+## Deployment verification
+
+Build `0e55827` passed 18 local suites, an isolated portal preflight and ten staged Ubuntu suites. The upgrade verified the application archive, three SQLite backups and installed runtime files. An isolated process using the installed module fetched dated items from all four feeds and exercised the event rules. The service was active and enabled. Desktop and HTTPS access checks confirmed anonymous requests to private endpoints were denied.
+
+This check took place outside regular trading hours. It verified connectivity and simulation behavior. It cannot establish feed completeness, market impact or improved trading results.
